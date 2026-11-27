@@ -35,8 +35,6 @@ export const actions = {
 		const { accounts, error } = parseAccounts(await request.formData());
 		if (error) return fail(400, { error });
 		if (!accounts.length) return fail(400, { error: 'Isi username akun' });
-		const limit = checkLimits([[`account-add:${locals.user.id}`, 10, 60 * 60 * 1000]]);
-		if (!limit.ok) return fail(429, { error: `Terlalu banyak pengajuan akun. Coba lagi dalam ${waitText(limit.retryAfter)}.` });
 
 		try {
 			await db.transaction(async (tx) => {

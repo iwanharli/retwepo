@@ -42,6 +42,16 @@ export function parseRange(url, defaultDays = 30) {
 	};
 }
 
+/**
+ * Jam GMT+7 "HH:MM" atau jam bulat "H" → menit sejak 00.00 (null bila tidak valid).
+ * Jam bulat sebagai batas akhir mencakup seluruh jamnya: "17" → 17.59.
+ */
+export function parseClock(v, end = false) {
+	const m = /^([01]?\d|2[0-3])(?:[:.]([0-5]\d))?$/.exec(v ?? '');
+	if (!m) return null;
+	return Number(m[1]) * 60 + (m[2] !== undefined ? Number(m[2]) : end ? 59 : 0);
+}
+
 /** Daftar YYYY-MM-DD dari `from` sampai `to` (inklusif) */
 export function dayList(from, to) {
 	const out = [];

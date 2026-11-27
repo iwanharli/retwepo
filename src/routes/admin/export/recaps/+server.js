@@ -1,5 +1,5 @@
 import { error } from '@sveltejs/kit';
-import { recapFilters, allRecaps, recapSummaryByUser } from '#lib/server/recaps.js';
+import { recapFilters, allRecaps, listRecaps, recapSummaryByUser } from '#lib/server/recaps.js';
 import { ymd } from '#lib/server/dates.js';
 import { campaignTag, exportResponse } from '#lib/server/export-common.js';
 import { PLATFORMS, TZ, EXPORT_COLUMNS } from '#lib/constants.js';
@@ -14,7 +14,7 @@ const wib = (d) => (d ? new Intl.DateTimeFormat('sv-SE', { timeZone: TZ, dateSty
 export async function GET({ url }) {
 	const p = url.searchParams;
 	const { f, where } = recapFilters(url);
-	const sep = p.get('sep') === 'semicolon' ? ';' : ',';
+	const sep = p.get('sep') === 'comma' ? ',' : ';'; // default titik koma, sama dengan export lain
 	const range = `${await campaignTag(f.campaign)}-${f.from || f.to ? `${f.from ?? 'awal'}_${f.to ?? ymd()}` : 'semua'}`;
 
 	// ringkasan per user (pembayaran); summary_campaign = dipisah per kampanye
@@ -54,10 +54,11 @@ export async function GET({ url }) {
 		edited_at: [['Diedit (WIB)'], (r) => [wib(r.editedAt)]]
 	};
 
-	const rows = await allRecaps(where);
+	// pratinjau cukup 5 baris + jumlah, tanpa memuat semua rekap
+	const { rows, total } = p.get('format') === 'preview' ? await listRecaps(where, 1, 5) : { rows: await allRecaps(where) };
 	return exportResponse(
 		url,
-		{ title: 'Detail rekap', filename: `rekap${range}.csv` },
+		{ title: 'Detail rekap', filename: `rekap${range}.csv`, total },
 		cols.flatMap((c) => DEF[c][0]),
 		rows.map((r) => cols.flatMap((c) => DEF[c][1](r))),
 		sep

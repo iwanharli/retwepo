@@ -1,6 +1,6 @@
-import { TZ, PLATFORMS, parsePlatforms } from '#lib/constants.js';
+import { TZ, PLATFORMS, USER_STATUS, ACCOUNT_STATUS, parsePlatforms } from '#lib/constants.js';
 import { eq } from 'drizzle-orm';
-import { startOfDay, addDays, ymd } from './dates.js';
+import { startOfDay, addDays, ymd, parseClock } from './dates.js';
 import { db } from './db/index.js';
 import { csvResponse } from './csv.js';
 import { campaigns } from './db/schema.js';
@@ -16,8 +16,9 @@ export function exportParams(url, columns, allowedStatuses) {
 	const valid = new Set(columns.map((c) => c.key));
 	let cols = p.getAll('col').filter((c) => valid.has(c));
 	if (!cols.length) cols = columns.filter((c) => c.default).map((c) => c.key);
-	const from = DATE_RE.test(p.get('from') ?? '') ? p.get('from') : null;
-	const to = DATE_RE.test(p.get('to') ?? '') ? p.get('to') : null;
+	let from = DATE_RE.test(p.get('from') ?? '') ? p.get('from') : null;
+	let to = DATE_RE.test(p.get('to') ?? '') ? p.get('to') : null;
+	if (from && to && from > to) [from, to] = [to, from];
 	let statuses = p.getAll('status').filter((s) => allowedStatuses.includes(s));
 	if (!statuses.length) statuses = allowedStatuses;
 	return {
@@ -62,20 +63,23 @@ export async function describeFilters(url) {
 	if (pl.length) out.push(`Platform: ${pl.map((k) => PLATFORMS[k].label).join(', ')}`);
 	if (p.get('type') === 'post') out.push('Tipe: postingan');
 	if (p.get('type') === 'reply') out.push('Tipe: panel');
-	if (p.getAll('status').length) out.push(`Status: ${p.getAll('status').join(', ')}`);
-	const hf = p.get('hfrom'), ht = p.get('hto');
-	if (hf || ht) out.push(`Jam: ${String(hf || 0).padStart(2, '0')}.00–${String(ht || 23).padStart(2, '0')}.59 WIB`);
+	const STATUS = { ...USER_STATUS, ...ACCOUNT_STATUS };
+	if (p.getAll('status').length) out.push(`Status: ${p.getAll('status').map((s) => STATUS[s]?.label ?? s).join(', ')}`);
+	const hf = parseClock(p.get('hfrom')), ht = parseClock(p.get('hto'), true);
+	const hm = (m) => `${String(Math.floor(m / 60)).padStart(2, '0')}.${String(m % 60).padStart(2, '0')}`;
+	if (hf !== null || ht !== null) out.push(`Jam: ${hm(hf ?? 0)}–${hm(ht ?? 1439)} GMT+7`);
 	if (p.get('q')) out.push(`Cari: "${p.get('q')}"`);
 	return out;
 }
 
 /**
  * Kirim hasil export sesuai ?format=: csv (default) | pdf | preview (JSON 5 baris pertama untuk contoh di halaman)
+ * total: jumlah baris sebenarnya bila `rows` sudah dipotong untuk pratinjau
  */
-export async function exportResponse(url, { filename, title }, header, rows, sep) {
+export async function exportResponse(url, { filename, title, total }, header, rows, sep) {
 	const format = url.searchParams.get('format');
 	if (format === 'preview') {
-		return Response.json({ header, rows: rows.slice(0, 5), total: rows.length, filename });
+		return Response.json({ header, rows: rows.slice(0, 5), total: total ?? rows.length, filename });
 	}
 	if (format === 'pdf') {
 		const { tablePdf, pdfBuffer } = await import('./pdf.js');

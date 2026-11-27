@@ -1,7 +1,7 @@
 import { and, eq, gte, lt, ilike, or, asc, desc, count, isNotNull, isNull, inArray, sql } from 'drizzle-orm';
 import { db } from './db/index.js';
 import { recaps, recapEdits, socialAccounts, users, campaigns } from './db/schema.js';
-import { startOfDay, addDays, ymd } from './dates.js';
+import { startOfDay, addDays, ymd, parseClock } from './dates.js';
 import { parsePlatforms } from '#lib/constants.js';
 import { parseSort } from './sort.js';
 
@@ -38,16 +38,22 @@ export function recapFilters(url, { userId = null, defaultDays = null } = {}) {
 		status: deleted ? 'deleted' : null
 	};
 
+	if (f.from && f.to && f.from > f.to) [f.from, f.to] = [f.to, f.from];
+
 	const where = [deleted ? isNotNull(recaps.deletedAt) : isNull(recaps.deletedAt)];
 	if (f.user) where.push(eq(recaps.userId, f.user));
 	if (f.account) where.push(eq(recaps.socialAccountId, f.account));
 	if (f.platforms.length) where.push(inArray(socialAccounts.platform, f.platforms));
 	if (f.campaign) where.push(eq(recaps.campaignId, f.campaign));
-	if (f.hfrom !== null || f.hto !== null) {
-		const hour = sql`extract(hour from ${recaps.postedAt} AT TIME ZONE 'Asia/Jakarta')`;
-		const a = f.hfrom ?? 0;
-		const b = f.hto ?? 23;
-		where.push(a <= b ? sql`${hour} BETWEEN ${a} AND ${b}` : sql`(${hour} >= ${a} OR ${hour} <= ${b})`);
+	// menit sejak 00.00 GMT+7; ?hfrom=08:30 atau jam bulat ?hfrom=8 (halaman Semua Rekap)
+	const mfrom = parseClock(p.get('hfrom'));
+	const mto = parseClock(p.get('hto'), true);
+	if (mfrom !== null || mto !== null) {
+		const t = recaps.postedAt;
+		const min = sql`(extract(hour from ${t} AT TIME ZONE 'Asia/Jakarta') * 60 + extract(minute from ${t} AT TIME ZONE 'Asia/Jakarta'))`;
+		const a = mfrom ?? 0;
+		const b = mto ?? 1439;
+		where.push(a <= b ? sql`${min} BETWEEN ${a} AND ${b}` : sql`(${min} >= ${a} OR ${min} <= ${b})`);
 	}
 	if (f.type) where.push(eq(recaps.type, f.type));
 	if (f.evidence === 'url') where.push(isNotNull(recaps.url));

@@ -37,8 +37,12 @@
 	let to = $state(pre.to);
 	let platforms = $state(pre.platform ? pre.platform.split(',').filter((k) => PLATFORMS[k]) : []);
 	let rtype = $state(pre.rtype);
-	let hfrom = $state(pre.hfrom);
-	let hto = $state(pre.hto);
+	// jam GMT+7 diketik manual "HH:MM"; jam bulat dari Semua Rekap (?hfrom=8) diubah jadi 08:00 / 17:59
+	const CLOCK_RE = /^([01]?\d|2[0-3])[:.][0-5]\d$/;
+	const toClock = (v, end) => (/^([01]?\d|2[0-3])$/.test(v) ? `${v.padStart(2, '0')}:${end ? '59' : '00'}` : v);
+	let hfrom = $state(toClock(pre.hfrom, false));
+	let hto = $state(toClock(pre.hto, true));
+	const clockError = $derived([hfrom, hto].some((v) => v.trim() && !CLOCK_RE.test(v.trim())));
 	let sep = $state('semicolon');
 	let format = $state('csv'); // csv | pdf
 
@@ -80,7 +84,8 @@
 	const campaignName = $derived(data.campaigns.find((c) => String(c.id) === String(campaign))?.name);
 
 	const statusError = $derived((type === 'users' && !userStatuses.length) || (type === 'accounts' && !accountStatuses.length));
-	const canSubmit = $derived(!statusError && (!colList || cols[type].length > 0));
+	const dateError = $derived(!!(from && to && from > to));
+	const canSubmit = $derived(!statusError && !dateError && !(isRecap && clockError) && (!colList || cols[type].length > 0));
 	$effect(() => {
 		// dependensi: semua pengaturan yang memengaruhi isi data
 		void JSON.stringify([type, campaign, from, to, platforms, rtype, hfrom, hto, verifiedOwners, userStatuses, accountStatuses, cols[type] ?? [], carried]);
@@ -108,6 +113,8 @@
 	}
 
 	const CARRY_LABEL = { q: 'Cari', user: 'User #', account: 'Akun #', evidence: 'Bukti' };
+	// user/akun/bukti hanya dipakai export rekap; data user & akun hanya memakai pencarian
+	const carriedShown = $derived(Object.entries(carried).filter(([k]) => isRecap || k === 'q'));
 
 	const pill = (on) =>
 		`inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full border px-3.5 text-sm font-medium transition ${on ? 'border-brand-600 bg-brand-600 text-white shadow-sm shadow-brand-600/25' : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:bg-slate-50'}`;
@@ -206,23 +213,24 @@
 					<span class="flex size-9 shrink-0 items-center justify-center rounded-lg bg-white text-brand-600 shadow-sm"><CalendarDays class="size-[18px]" /></span>
 					<div class="min-w-0">
 						<div class="text-xs text-brand-700/70">Periode terpilih</div>
-						<div class="font-semibold text-brand-900">{rangeText}{#if rangeDays} <span class="text-sm font-normal text-brand-700/70">· {rangeDays} hari</span>{/if}</div>
+						<div class="font-semibold text-brand-900">{rangeText}{#if rangeDays > 0} <span class="text-sm font-normal text-brand-700/70">· {rangeDays} hari</span>{/if}</div>
 					</div>
 				</div>
 				{#if isRecap}
 					<div class="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5">
 						<div class="mb-2.5 flex flex-wrap items-baseline justify-between gap-1">
-							<span class="text-sm font-medium text-slate-800">Jam posting (WIB)</span>
-							<span class="text-xs text-slate-500">Boleh melewati tengah malam</span>
+							<span class="text-sm font-medium text-slate-800">Jam posting (GMT+7)</span>
+							<span class="text-xs text-slate-500">Format 24 jam · boleh melewati tengah malam</span>
 						</div>
 						<div class="grid grid-cols-2 gap-2.5">
 							<label class="min-w-0 text-xs text-slate-500">Dari
-								<select class="input mt-1 w-full" name="hfrom" bind:value={hfrom}><option value="">00.00</option>{#each Array.from({ length: 24 }, (_, i) => i) as h}<option value={String(h)}>{String(h).padStart(2, '0')}.00</option>{/each}</select>
+								<input class="input mt-1 w-full tabular-nums" name="hfrom" bind:value={hfrom} placeholder="00:00" inputmode="numeric" maxlength="5" autocomplete="off" />
 							</label>
 							<label class="min-w-0 text-xs text-slate-500">Sampai
-								<select class="input mt-1 w-full" name="hto" bind:value={hto}><option value="">23.59</option>{#each Array.from({ length: 24 }, (_, i) => i) as h}<option value={String(h)}>{String(h).padStart(2, '0')}.59</option>{/each}</select>
+								<input class="input mt-1 w-full tabular-nums" name="hto" bind:value={hto} placeholder="23:59" inputmode="numeric" maxlength="5" autocomplete="off" />
 							</label>
 						</div>
+						{#if clockError}<p class="mt-2 text-xs text-rose-600">Isi jam dengan format JJ:MM, mis. 08:30.</p>{/if}
 					</div>
 				{/if}
 			</div>
@@ -285,11 +293,11 @@
 					</div>
 				</div>
 			{/if}
-			{#if Object.keys(carried).length}
+			{#if carriedShown.length}
 				<div class="grid gap-3 px-5 py-4 md:grid-cols-[11rem_1fr] md:items-center">
 					<div><div class="text-sm font-medium text-slate-800">Dari halaman lain</div><div class="text-xs text-slate-500">Klik untuk menghapus</div></div>
 					<div class="flex flex-wrap gap-2">
-						{#each Object.entries(carried) as [k, v] (k)}
+						{#each carriedShown as [k, v] (k)}
 							<input type="hidden" name={k} value={v} />
 							<button type="button" class="inline-flex h-8 items-center gap-1.5 rounded-full bg-brand-50 pr-2 pl-3 text-xs font-medium text-brand-700 hover:bg-brand-100" onclick={() => delete carried[k]}>
 								{CARRY_LABEL[k]}{k === 'q' ? `: "${v}"` : k === 'evidence' ? `: ${v}` : v}<X class="size-3.5 opacity-60" />
@@ -397,7 +405,7 @@
 		<div class="flex flex-wrap items-center justify-between gap-3">
 			<p class="min-w-0 text-sm text-slate-600">
 				<b class="text-slate-900">{T.label}</b> · <span class="font-medium">{format.toUpperCase()}</span> · <span class="text-violet-700">{campaignName ? `#${campaignName}` : 'Semua kampanye'}</span> · {rangeText}{platforms.length && type !== 'users' ? ` · ${platforms.map((k) => PLATFORMS[k].label).join(', ')}` : ''}
-				{#if statusError}<span class="block text-xs text-rose-600">Pilih minimal satu status.</span>{:else if colList && !cols[type].length}<span class="block text-xs text-rose-600">Pilih minimal satu kolom.</span>{/if}
+				{#if dateError}<span class="block text-xs text-rose-600">Tanggal "Dari" melewati "Sampai".</span>{:else if statusError}<span class="block text-xs text-rose-600">Pilih minimal satu status.</span>{:else if isRecap && clockError}<span class="block text-xs text-rose-600">Format jam salah (JJ:MM).</span>{:else if colList && !cols[type].length}<span class="block text-xs text-rose-600">Pilih minimal satu kolom.</span>{/if}
 			</p>
 			<button class="btn btn-success btn-lg" disabled={!canSubmit}><Download /> Download {format.toUpperCase()}</button>
 		</div>

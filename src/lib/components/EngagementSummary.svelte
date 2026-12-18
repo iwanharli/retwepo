@@ -1,8 +1,8 @@
 <script>
 	import { Eye, Heart, Repeat2, MessageCircle, SearchX, ChartNoAxesColumn } from '@lucide/svelte';
-	import { fmtNum, fmtCompact } from '#lib/constants.js';
+	import { ENGAGEMENT_LABEL, fmtNum, fmtCompact } from '#lib/constants.js';
 	/**
-	 * Ringkasan engagement X & YouTube dalam satu kartu (hasil engagementSummary di stats.js).
+	 * Ringkasan engagement dalam satu kartu (hasil engagementSummary di stats.js).
 	 * e: { eligible, tracked, notfound, views, likes, reposts, replies }; sub: keterangan periode;
 	 * goneHref: link daftar rekap yang postingannya tidak ditemukan (opsional)
 	 */
@@ -10,7 +10,7 @@
 	const items = $derived([
 		[Eye, 'Views', e.views, 'text-brand-600 bg-brand-50'],
 		[Heart, 'Likes', e.likes, 'text-rose-600 bg-rose-50'],
-		[Repeat2, 'Repost', e.reposts, 'text-emerald-600 bg-emerald-50'],
+		[Repeat2, 'Repost & share', e.reposts, 'text-emerald-600 bg-emerald-50'],
 		[MessageCircle, 'Balasan & komentar', e.replies, 'text-amber-600 bg-amber-50']
 	]);
 </script>
@@ -20,7 +20,7 @@
 		<div class="mb-4 flex flex-wrap items-start justify-between gap-2">
 			<div>
 				<h2 class="flex items-center gap-2 text-sm font-semibold text-slate-900"><ChartNoAxesColumn class="size-4 text-slate-400" /> {title}</h2>
-				<p class="mt-0.5 text-xs text-slate-500">X & YouTube{sub ? ` · ${sub}` : ''} · {fmtNum(e.tracked)} dari {fmtNum(e.eligible)} rekap terpantau</p>
+				<p class="mt-0.5 text-xs text-slate-500">{ENGAGEMENT_LABEL}{sub ? ` · ${sub}` : ''} · {fmtNum(e.tracked)} dari {fmtNum(e.eligible)} rekap terpantau</p>
 			</div>
 			{#if e.notfound}
 				<svelte:element this={goneHref ? 'a' : 'span'} href={goneHref} class="flex items-center gap-1.5 rounded-md bg-rose-50 px-2 py-1 text-xs font-medium text-rose-700 ring-1 ring-rose-200 {goneHref ? 'hover:bg-rose-100' : ''}">

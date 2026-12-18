@@ -57,8 +57,9 @@ export function fmtDate(d, withTime = false) {
 	}).format(new Date(d));
 }
 
-/** Platform yang engagement-nya diambil berkala (tanpa login user) */
-export const ENGAGEMENT_PLATFORMS = ['twitter', 'youtube'];
+/** Platform yang engagement-nya diambil berkala (tanpa login user). Facebook tidak menyediakan angka tanpa login. */
+export const ENGAGEMENT_PLATFORMS = ['twitter', 'youtube', 'instagram', 'threads', 'tiktok'];
+export const ENGAGEMENT_LABEL = 'X, YouTube, Instagram, Threads & TikTok';
 
 /** Angka ringkas untuk engagement: 1,2 rb · 3,4 jt */
 export function fmtCompact(n) {
@@ -102,7 +103,7 @@ export const EXPORT_COLUMNS = [
 	{ key: 'note', label: 'Catatan', default: false },
 	{ key: 'created_at', label: 'Waktu dicatat', default: false },
 	{ key: 'edited_at', label: 'Waktu diedit', default: false },
-	{ key: 'engagement', label: 'Engagement (views, likes, repost, balasan — X & YouTube)', default: false },
+	{ key: 'engagement', label: 'Engagement (views, likes, repost, balasan — selain Facebook)', default: false },
 	{ key: 'id', label: 'ID rekap', default: false }
 ];
 

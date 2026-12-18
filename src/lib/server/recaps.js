@@ -108,7 +108,7 @@ const columns = {
 	email: users.email,
 	ewalletProvider: users.ewalletProvider,
 	ewalletNumber: users.ewalletNumber,
-	// engagement terakhir (X & YouTube; null bila belum/tidak diambil)
+	// engagement terakhir (null bila belum/tidak diambil)
 	engState: recapEngagement.state,
 	views: recapEngagement.views,
 	likes: recapEngagement.likes,

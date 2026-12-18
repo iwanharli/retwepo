@@ -1,24 +1,30 @@
-// Pengambilan engagement berkala (X lewat fxtwitter, YouTube lewat Data API v3). Jadwal: engagement-core.js.
+// Pengambilan engagement berkala: X lewat fxtwitter, YouTube lewat Data API v3, Instagram & Threads lewat embed resmi,
+// TikTok lewat halaman video publik (semuanya tanpa login). Jadwal & pembaca halaman: engagement-core.js.
 import { sql } from 'drizzle-orm';
 import { YOUTUBE_API_KEY } from '$app/env/private';
 import { db } from './db/index.js';
 import { recapMetrics } from './recaps.js';
-import { tweet } from './media-preview.js';
-import { engagementTarget, nextFetchAt, xStats, youtubeStats, STOP_AFTER_DAYS } from './engagement-core.js';
+import { tweet, resolveShare } from './media-preview.js';
+import { ENGAGEMENT_PLATFORMS } from '#lib/constants.js';
+import { engagementTarget, nextFetchAt, xStats, youtubeStats, tiktokPage, instagramPage, threadsPage, extraStats, mergeStats, STOP_AFTER_DAYS } from './engagement-core.js';
 
-const BATCH = 300; // rekap per putaran job
+const BATCH = 300; // rekap X / YouTube per putaran job
+const PAGE_BATCH = 150; // rekap per platform yang dibaca dari halaman publik
+const PAGE_READERS = { tiktok: tiktokPage, instagram: instagramPage, threads: threadsPage };
+const MAX_ERRORS = 5; // gagal beruntun → platform sedang membatasi, hentikan sampai putaran berikutnya
 const LOCK = 7313001; // pg advisory lock: satu putaran sekaligus walau ada beberapa proses
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-const platforms = () => (YOUTUBE_API_KEY ? ['twitter', 'youtube'] : ['twitter']);
+const platforms = () => ENGAGEMENT_PLATFORMS.filter((p) => p !== 'youtube' || YOUTUBE_API_KEY);
 
 /** Rekap yang jatuh tempo: belum pernah diambil, URL-nya berubah, atau next_at sudah lewat */
-function due(limit, id = null) {
+function due(list, limit, id = null) {
 	return db.execute(sql`
-		SELECT r.id, r.url, r.posted_at AS "postedAt", a.platform, coalesce(e.fails, 0)::int AS fails
+		SELECT r.id, r.url, r.posted_at AS "postedAt", a.platform, coalesce(e.fails, 0)::int AS fails,
+			CASE WHEN e.url = r.url THEN e.post_url END AS "postUrl"
 		FROM active_recaps r JOIN social_accounts a ON a.id = r.social_account_id
 		LEFT JOIN recap_engagement e ON e.recap_id = r.id
-		WHERE r.url IS NOT NULL AND a.platform IN ${sql.raw(`('${platforms().join("','")}')`)}
+		WHERE r.url IS NOT NULL AND a.platform::text IN ${list}
 			${id ? sql`AND r.id = ${id}` : sql`AND r.posted_at > now() - make_interval(days => ${STOP_AFTER_DAYS})
 			AND (e.recap_id IS NULL OR e.url <> r.url OR e.next_at <= now())`}
 		ORDER BY e.next_at NULLS FIRST, r.posted_at DESC LIMIT ${limit}`);
@@ -28,14 +34,17 @@ function due(limit, id = null) {
 async function save(r, res) {
 	const good = res.state === 'ok' || res.state === 'notfound';
 	const fails = good ? 0 : r.fails + 1;
-	const next = nextFetchAt(r.postedAt, new Date(), fails)?.toISOString() ?? null;
+	const next = nextFetchAt(r.postedAt, new Date(), fails, r.platform in PAGE_READERS)?.toISOString() ?? null;
 	const s = res.stats ?? {};
+	// URL rekap diedit: angka & riwayat URL lama dibuang
+	const stale = await db.execute(sql`DELETE FROM recap_engagement WHERE recap_id = ${r.id} AND url <> ${r.url} RETURNING 1`);
+	if (stale.length) await db.execute(sql`DELETE FROM recap_metrics WHERE recap_id = ${r.id}`);
 	await db.execute(sql`
-		INSERT INTO recap_engagement (recap_id, url, state, views, likes, reposts, replies, fetched_at, next_at, fails)
-		VALUES (${r.id}, ${r.url}, ${res.state}, ${s.views ?? null}, ${s.likes ?? null}, ${s.reposts ?? null}, ${s.replies ?? null}, now(), ${next}::timestamptz, ${fails})
+		INSERT INTO recap_engagement (recap_id, url, post_url, state, views, likes, reposts, replies, fetched_at, next_at, fails)
+		VALUES (${r.id}, ${r.url}, ${r.postUrl ?? null}, ${res.state}, ${s.views ?? null}, ${s.likes ?? null}, ${s.reposts ?? null}, ${s.replies ?? null}, now(), ${next}::timestamptz, ${fails})
 		ON CONFLICT (recap_id) DO UPDATE SET
-			next_at = EXCLUDED.next_at, fails = EXCLUDED.fails
-			${good ? sql`, url = EXCLUDED.url, state = EXCLUDED.state, fetched_at = now(),
+			next_at = EXCLUDED.next_at, fails = EXCLUDED.fails, post_url = EXCLUDED.post_url
+			${good ? sql`, state = EXCLUDED.state, fetched_at = now(),
 				views = coalesce(EXCLUDED.views, recap_engagement.views), likes = coalesce(EXCLUDED.likes, recap_engagement.likes),
 				reposts = coalesce(EXCLUDED.reposts, recap_engagement.reposts), replies = coalesce(EXCLUDED.replies, recap_engagement.replies)` : sql``}`);
 	if (res.state === 'ok')
@@ -46,6 +55,37 @@ async function save(r, res) {
 async function fetchX(id) {
 	const res = await tweet(id).catch(() => ({ state: 'error' }));
 	return res.state === 'ok' ? { state: 'ok', stats: xStats(res.data.stats) } : { state: res.state };
+}
+
+/** Instagram, Threads, TikTok. Link share diurai sekali lalu disimpan (r.postUrl) */
+async function fetchPage(r) {
+	let t = engagementTarget(r.platform, r.postUrl ?? r.url);
+	if (t?.kind === 'share') {
+		const s = await resolveShare(r.url);
+		if (s.state !== 'ok') return { state: s.state };
+		t = engagementTarget(r.platform, s.url);
+		if (t?.kind === 'page') r.postUrl = s.url;
+	}
+	if (t?.kind !== 'page') return { state: 'notfound' };
+	const open = (url) => fetch(url, { headers: { 'user-agent': 'retwepo-link-preview', 'accept-language': 'en-US,en' }, signal: AbortSignal.timeout(15000) });
+	let out;
+	try {
+		const res = await open(t.url);
+		if (res.status === 404 || res.status === 410) return { state: 'notfound' };
+		out = res.ok ? PAGE_READERS[r.platform](await res.text()) : { state: 'error' };
+	} catch {
+		return { state: 'error' };
+	}
+	// halaman postingan hanya dibuka bila masih ada angka yang kurang; gagal di sini tidak membatalkan hasil embed
+	const missing = r.platform === 'threads' ? out.state === 'ok' : out.state === 'blocked' || (out.state === 'ok' && out.stats.replies === null);
+	if (!t.post || !missing) return out;
+	try {
+		await sleep(500);
+		const res = await open(t.post);
+		return res.ok ? mergeStats(out, extraStats(r.platform, await res.text())) : out;
+	} catch {
+		return out;
+	}
 }
 
 /** YouTube per 50 ID: Map id → { state, stats } */
@@ -67,7 +107,23 @@ async function fetchYoutube(ids) {
 async function fetchAll(rows) {
 	const count = { ok: 0, notfound: 0, failed: 0 };
 	const tally = (st) => (st === 'ok' || st === 'notfound' ? count[st]++ : count.failed++);
-	const items = rows.map((r) => ({ r, t: engagementTarget(r.platform, r.url) }));
+	// satu jalur per platform, satu permintaan sekaligus dengan jeda
+	const pages = Object.keys(PAGE_READERS).map(async (platform) => {
+		let errors = 0;
+		for (const r of rows.filter((x) => x.platform === platform)) {
+			const res = await fetchPage(r);
+			await save(r, res);
+			tally(res.state);
+			errors = res.state === 'error' ? errors + 1 : 0;
+			if (errors >= MAX_ERRORS) {
+				console.warn(`[engagement] ${platform}: ${errors} gagal beruntun, dilanjutkan putaran berikutnya`);
+				break;
+			}
+			await sleep(1500);
+		}
+	});
+
+	const items = rows.filter((r) => !(r.platform in PAGE_READERS)).map((r) => ({ r, t: engagementTarget(r.platform, r.url) }));
 
 	// URL yang tidak bisa dibaca (mis. profil, bukan postingan): dicatat notfound agar tidak dicoba terus
 	for (const { r } of items.filter((x) => !x.t)) await save(r, { state: 'notfound' }), tally('notfound');
@@ -88,7 +144,7 @@ async function fetchAll(rows) {
 			await sleep(400);
 		}
 	};
-	await Promise.all([worker(), worker()]);
+	await Promise.all([worker(), worker(), ...pages]);
 	return count;
 }
 
@@ -99,7 +155,9 @@ export async function runEngagement() {
 		const [{ ok }] = await conn`SELECT pg_try_advisory_lock(${LOCK}) AS ok`;
 		if (!ok) return null;
 		try {
-			return await fetchAll([...(await due(BATCH))]);
+			// batas per platform, supaya antrean satu platform tidak menahan yang lain
+			const lists = await Promise.all(platforms().map((p) => due([p], p in PAGE_READERS ? PAGE_BATCH : BATCH)));
+			return await fetchAll(lists.flatMap((l) => [...l]));
 		} finally {
 			await conn`SELECT pg_advisory_unlock(${LOCK})`;
 		}
@@ -110,7 +168,7 @@ export async function runEngagement() {
 
 /** Ambil ulang engagement satu rekap sekarang (tombol admin), di luar jadwal */
 export async function refreshEngagement(id) {
-	const rows = [...(await due(1, id))];
+	const rows = [...(await due(platforms(), 1, id))];
 	if (!rows.length) return null;
 	await fetchAll(rows);
 	return getEngagement(id);

@@ -1,6 +1,6 @@
 import { sql } from 'drizzle-orm';
 import { db } from './db/index.js';
-import { TZ } from '#lib/constants.js';
+import { TZ, ENGAGEMENT_PLATFORMS } from '#lib/constants.js';
 import { dayList } from './dates.js';
 import { platformCond } from './filters.js';
 
@@ -31,11 +31,12 @@ export async function adminStats(range) {
 			count(DISTINCT r.social_account_id)::int AS active_accounts,
 			count(*) FILTER (WHERE r.screenshot_path IS NOT NULL)::int AS with_shot,
 			count(*) FILTER (WHERE r.url IS NOT NULL)::int AS with_url,
-			-- engagement terakhir (X & YouTube); bigint → float agar terbaca sebagai angka
+			-- engagement terakhir; bigint → float agar terbaca sebagai angka
 			coalesce(sum(e.views), 0)::float8 AS views,
 			coalesce(sum(e.likes), 0)::float8 AS likes,
 			coalesce(sum(e.reposts), 0)::float8 AS reposts,
 			coalesce(sum(e.replies), 0)::float8 AS eng_replies,
+			count(e.views)::int AS views_n, count(e.likes)::int AS likes_n, count(e.reposts)::int AS reposts_n, count(e.replies)::int AS replies_n,
 			count(e.recap_id) FILTER (WHERE e.state = 'ok')::int AS tracked
 		FROM active_recaps r JOIN social_accounts a ON a.id = r.social_account_id
 		LEFT JOIN recap_engagement e ON e.recap_id = r.id
@@ -128,7 +129,7 @@ export async function adminStats(range) {
 				HAVING max(r.posted_at) IS NULL OR max(r.posted_at) < now() - interval '7 days'
 				ORDER BY max(r.posted_at) ASC NULLS FIRST, u.reviewed_at ASC LIMIT 6`),
 
-			// engagement per kampanye × platform (X & YouTube); halaman menjumlahkan per kampanye & per platform
+			// engagement per kampanye × platform; halaman menjumlahkan per kampanye & per platform
 			rows(sql`
 				SELECT c.id AS campaign_id, c.name AS campaign, a.platform,
 					count(*)::int AS recaps,
@@ -141,7 +142,7 @@ export async function adminStats(range) {
 				JOIN campaigns c ON c.id = r.campaign_id
 				LEFT JOIN recap_engagement e ON e.recap_id = r.id
 				WHERE r.posted_at >= ${start} AND r.posted_at < ${end} AND r.url IS NOT NULL
-					AND a.platform IN ('twitter', 'youtube') ${P}
+					AND a.platform::text IN ${ENGAGEMENT_PLATFORMS} ${P}
 				GROUP BY c.id, c.name, c.sort_order, a.platform
 				ORDER BY c.sort_order, c.id, a.platform`)
 		]);
@@ -246,7 +247,7 @@ export async function campaignStats(range) {
 
 /** Statistik satu user (halaman detail admin) */
 /**
- * Ringkasan engagement rekap X & YouTube ber-URL dalam rentang. where: kondisi tambahan (alias r = rekap, a = akun).
+ * Ringkasan engagement rekap ber-URL dalam rentang. where: kondisi tambahan (alias r = rekap, a = akun).
  * eligible = rekap yang bisa dipantau, tracked = sudah terambil, notfound = postingan tidak ditemukan
  */
 export function engagementSummary(where, start, end) {
@@ -261,7 +262,7 @@ export function engagementSummary(where, start, end) {
 		FROM active_recaps r JOIN social_accounts a ON a.id = r.social_account_id
 		LEFT JOIN recap_engagement e ON e.recap_id = r.id
 		WHERE r.posted_at >= ${iso(start)} AND r.posted_at < ${iso(end)} AND r.url IS NOT NULL
-			AND a.platform IN ('twitter', 'youtube') ${where}`);
+			AND a.platform::text IN ${ENGAGEMENT_PLATFORMS} ${where}`);
 }
 
 export async function userStats(userId, range) {

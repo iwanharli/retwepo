@@ -3,7 +3,7 @@
 	import { fmtNum, fmtDate } from '#lib/constants.js';
 
 	/**
-	 * Engagement rekap X & YouTube di detail: angka terakhir, grafik pertumbuhan, dan (admin) tombol perbarui.
+	 * Engagement rekap di detail: angka terakhir, grafik pertumbuhan, dan (admin) tombol perbarui.
 	 * r: rekap (engState, views, likes, reposts, replies, engAt); metrics: riwayat dari recap_metrics;
 	 * refreshUrl: endpoint POST ambil ulang (admin saja)
 	 */
@@ -23,8 +23,8 @@
 	const items = $derived([
 		[Eye, 'Views', e.views],
 		[Heart, 'Likes', e.likes],
-		...(r.platform === 'youtube' ? [] : [[Repeat2, 'Repost', e.reposts]]),
-		[MessageCircle, r.platform === 'youtube' ? 'Komentar' : 'Balasan', e.replies]
+		...(['youtube', 'instagram'].includes(r.platform) ? [] : [[Repeat2, r.platform === 'tiktok' ? 'Share' : 'Repost', e.reposts]]),
+		[MessageCircle, ['youtube', 'instagram', 'tiktok'].includes(r.platform) ? 'Komentar' : 'Balasan', e.replies]
 	]);
 
 	// grafik views (atau likes bila views tidak tersedia)
@@ -71,7 +71,9 @@
 				<SearchX class="size-4 shrink-0" /> Postingan tidak ditemukan saat dicek (dihapus, privat, atau URL salah).
 			</div>
 		{/if}
-		{#if e.engAt}
+		{#if e.engState === 'blocked'}
+			<p class="text-sm text-slate-500">Postingan tidak bisa dibaca saat dicek (privat, dihapus, atau embed dimatikan). Dicoba lagi otomatis.</p>
+		{:else if e.engAt}
 			<dl class="grid gap-2 {items.length === 4 ? 'grid-cols-4' : 'grid-cols-3'}">
 				{#each items as [Icon, label, v] (label)}
 					<div class="rounded-xl bg-slate-50 px-3 py-2.5">

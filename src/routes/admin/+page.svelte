@@ -9,12 +9,12 @@
 	import { page } from '$app/state';
 	import { slide } from 'svelte/transition';
 	import CampaignBadge from '#lib/components/CampaignBadge.svelte';
-	import { PLATFORMS, fmtDate, fmtNum, fmtCompact, adminUserHref, daysAgoWib } from '#lib/constants.js';
+	import { PLATFORMS, fmtDate, fmtNum, fmtCompact, ENGAGEMENT_LABEL, adminUserHref, daysAgoWib } from '#lib/constants.js';
 
 	let { data } = $props();
 	const s = $derived(data.stats);
 	const k = $derived(s.kpi);
-	// rata-rata engagement per rekap terpantau (bukan dibanding periode lalu: postingan lama sempat tumbuh lebih lama)
+	// rata-rata engagement per rekap yang punya angka itu (bukan dibanding periode lalu: postingan lama sempat tumbuh lebih lama)
 	// engagement dijumlahkan per kampanye & per platform dari baris kampanye × platform
 	const engGroup = (key, label) => {
 		const m = new Map();
@@ -27,7 +27,7 @@
 	};
 	const engByCampaign = $derived(engGroup('campaign_id', (e) => `#${e.campaign}`));
 	const engByPlatform = $derived(engGroup('platform', (e) => PLATFORMS[e.platform].label));
-	const avg = (n) => (k.tracked ? `rata-rata ${fmtCompact(n / k.tracked)} per rekap` : 'belum ada data');
+	const avg = (n, count) => (count ? `rata-rata ${fmtCompact(n / count)} per rekap` : 'belum ada data');
 	const pct = (a, b) => (b ? Math.round((a / b) * 100) : 0);
 
 	const label = (d) => d.slice(5).replace('-', '/');
@@ -496,14 +496,14 @@
 	</div>
 </div>
 
-<!-- 5. engagement X & YouTube (diambil berkala) -->
+<!-- 5. engagement (diambil berkala) -->
 <div class="mt-8">
-	{@render divider('Engagement', `X & YouTube · ${fmtNum(k.tracked)} rekap terpantau periode ini`)}
+	{@render divider('Engagement', `${ENGAGEMENT_LABEL} · ${fmtNum(k.tracked)} rekap terpantau periode ini`)}
 	<div class="grid grid-cols-2 gap-4 lg:grid-cols-4">
-		<Stat label="Views" desc="Total tayangan postingan" value={k.views} hint={avg(k.views)} icon={Eye} tone="brand" />
-		<Stat label="Likes" desc="Total suka" value={k.likes} hint={avg(k.likes)} icon={Heart} tone="rose" />
-		<Stat label="Repost" desc="Retweet / repost (X)" value={k.reposts} hint={avg(k.reposts)} icon={Repeat2} tone="emerald" />
-		<Stat label="Balasan & komentar" desc="Reply (X) & komentar (YouTube)" value={k.eng_replies} hint={avg(k.eng_replies)} icon={MessageCircle} tone="amber" />
+		<Stat label="Views" desc="Total tayangan postingan" value={k.views} hint={avg(k.views, k.views_n)} icon={Eye} tone="brand" />
+		<Stat label="Likes" desc="Total suka" value={k.likes} hint={avg(k.likes, k.likes_n)} icon={Heart} tone="rose" />
+		<Stat label="Repost & share" desc="Repost (X, Threads) & share (TikTok)" value={k.reposts} hint={avg(k.reposts, k.reposts_n)} icon={Repeat2} tone="emerald" />
+		<Stat label="Balasan & komentar" desc="Reply (X, Threads) & komentar" value={k.eng_replies} hint={avg(k.eng_replies, k.replies_n)} icon={MessageCircle} tone="amber" />
 	</div>
 	<div class="mt-4 grid gap-4 xl:grid-cols-2">
 		{@render engTable('Per kampanye', engByCampaign, false)}
@@ -540,7 +540,7 @@
 								<td class="px-3 py-3 text-right text-slate-500 tabular-nums">{fmtNum(g.tracked)}/{fmtNum(g.recaps)}</td>
 								<td class="px-3 py-3 text-right font-medium tabular-nums" title={fmtNum(g.views)}>{fmtCompact(g.views)}</td>
 								<td class="px-3 py-3 text-right tabular-nums" title={fmtNum(g.likes)}>{fmtCompact(g.likes)}</td>
-								<td class="px-3 py-3 text-right tabular-nums" title={fmtNum(g.reposts)}>{g.key === 'youtube' ? '—' : fmtCompact(g.reposts)}</td>
+								<td class="px-3 py-3 text-right tabular-nums" title={fmtNum(g.reposts)}>{['youtube', 'instagram'].includes(g.key) ? '—' : fmtCompact(g.reposts)}</td>
 								<td class="px-5 py-3 text-right tabular-nums" title={fmtNum(g.replies)}>{fmtCompact(g.replies)}</td>
 							</tr>
 						{/each}
@@ -548,7 +548,7 @@
 				</table>
 			</div>
 		{:else}
-			<p class="px-5 py-8 text-center text-sm text-slate-500">Belum ada rekap X / YouTube ber-URL pada periode ini.</p>
+			<p class="px-5 py-8 text-center text-sm text-slate-500">Belum ada rekap ber-URL yang bisa dipantau pada periode ini.</p>
 		{/if}
 	</div>
 {/snippet}
@@ -600,7 +600,7 @@
 			<a href={rankHref(r)} data-sveltekit-noscroll class="rounded-md px-3 py-1 font-medium transition {data.rank === r ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-800'}">{label}</a>
 		{/each}
 	</div>
-	{#if data.rank !== 'total'}<span class="text-xs text-slate-400">engagement X & YouTube dari rekap periode ini</span>{/if}
+	{#if data.rank !== 'total'}<span class="text-xs text-slate-400">engagement dari rekap periode ini</span>{/if}
 </div>
 <div class="grid gap-6 xl:grid-cols-2">
 	<!-- User teraktif -->

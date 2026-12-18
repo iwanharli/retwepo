@@ -79,7 +79,7 @@ export async function load({ locals, url }) {
 		SELECT count(*)::int AS deleted_recent FROM recaps
 		WHERE user_id = ${uid} AND deleted_at >= now() - interval '30 days'`);
 
-	// engagement postingan X & YouTube milik user di periode & filter yang sama
+	// engagement postingan milik user di periode & filter yang sama
 	const engagement = await engagementSummary(sql`AND r.user_id = ${uid} ${F}`, range.start, range.end);
 
 	return {

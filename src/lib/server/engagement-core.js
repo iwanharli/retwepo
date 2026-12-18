@@ -1,13 +1,28 @@
 // Logika murni pengambilan engagement (tanpa database/env), dipakai engagement.js & test.
-import { embedFor, youtubeId } from '../embed.js';
+import { embedFor, isShareLink, youtubeId } from '../embed.js';
 
 const H = 3600000;
 const DAY = 24 * H;
 /** Setelah umur postingan sekian hari, engagement berhenti diambil (angka terakhir dibekukan) */
 export const STOP_AFTER_DAYS = 30;
 
-/** Sumber engagement dari URL rekap: { kind: 'x' | 'youtube', id } atau null */
+/**
+ * Sumber engagement dari URL rekap, atau null bila bukan postingan:
+ * { kind: 'x' | 'youtube', id } · { kind: 'page', url } = halaman publik/embed resmi yang dibaca · { kind: 'share' } = link share, urai dulu
+ */
 export function engagementTarget(platform, url) {
+	if (['instagram', 'threads', 'tiktok'].includes(platform)) {
+		if (isShareLink(url)) return { kind: 'share' };
+		let m;
+		if (platform === 'tiktok') {
+			m = /tiktok\.com\/@[\w.-]*\/(?:video|photo)\/(\d+)/i.exec(url);
+			// postingan foto juga terbaca lewat alamat /video/
+			return m ? { kind: 'page', url: `https://www.tiktok.com/@i/video/${m[1]}` } : null;
+		}
+		const e = embedFor(platform, url);
+		// post: halaman postingan, sumber angka yang tidak ada di embed (lihat extraStats)
+		return e ? { kind: 'page', url: e.src, post: e.src.replace(/embed\/(captioned\/)?$|\/embed$/, '') } : null;
+	}
 	if (platform === 'twitter') {
 		const e = embedFor('twitter', url);
 		return e ? { kind: 'x', id: e.id } : null;
@@ -22,12 +37,13 @@ export function engagementTarget(platform, url) {
 /**
  * Waktu pengambilan berikutnya menurut umur postingan:
  * < 1 hari tiap 2 jam · < 7 hari tiap 12 jam · < 30 hari tiap 24 jam · setelahnya null (berhenti).
+ * Platform yang dibaca dari halaman publik (gentle) lebih jarang: tiap 6 jam · 24 jam · 72 jam.
  * fails: gagal berturut-turut → diundur 1, 2, 4, 8 … jam (maks. 24 jam).
  */
-export function nextFetchAt(postedAt, now = new Date(), fails = 0) {
+export function nextFetchAt(postedAt, now = new Date(), fails = 0, gentle = false) {
 	const age = now.getTime() - new Date(postedAt).getTime();
 	if (age >= STOP_AFTER_DAYS * DAY) return null;
-	const hours = fails ? Math.min(2 ** (fails - 1), 24) : age < DAY ? 2 : age < 7 * DAY ? 12 : 24;
+	const hours = fails ? Math.min(2 ** (fails - 1), 24) : age < DAY ? (gentle ? 6 : 2) : age < 7 * DAY ? (gentle ? 24 : 12) : gentle ? 72 : 24;
 	return new Date(now.getTime() + hours * H);
 }
 
@@ -48,4 +64,72 @@ export function youtubeStats(body) {
 		if (typeof v?.id === 'string' && s) out.set(v.id, { views: int(s.viewCount), likes: int(s.likeCount), reposts: null, replies: int(s.commentCount) });
 	}
 	return out;
+}
+
+/** Angka di halaman → integer: "1,234" · "12.3K" · "1M". Bukan angka → null */
+export function parseCount(text) {
+	const m = /^([\d.,]+)\s*([KMB])?$/i.exec(String(text ?? '').trim());
+	if (!m) return null;
+	return int(m[2] ? Number(m[1].replace(/,/g, '')) * { K: 1e3, M: 1e6, B: 1e9 }[m[2].toUpperCase()] : Number(m[1].replace(/[.,]/g, '')));
+}
+
+// Pembaca halaman publik → { state, stats? }. Halaman yang tidak dikenali = error (bukan notfound),
+// supaya perubahan tampilan atau pembatasan platform tidak menandai postingan sebagai terhapus.
+
+/** TikTok: JSON di halaman video */
+export function tiktokPage(html) {
+	const m = /__UNIVERSAL_DATA_FOR_REHYDRATION__"[^>]*>([\s\S]*?)<\/script>/.exec(html);
+	let d;
+	try {
+		d = JSON.parse(m[1]).__DEFAULT_SCOPE__['webapp.video-detail'];
+	} catch {}
+	if (!d) return { state: 'error' };
+	const s = d.itemInfo?.itemStruct?.stats;
+	if (s) return { state: 'ok', stats: { views: int(s.playCount), likes: int(s.diggCount), reposts: int(s.shareCount), replies: int(s.commentCount) } };
+	// 10204 = item doesn't exist; kode lain mis. privat
+	return { state: d.statusCode === 10204 ? 'notfound' : d.statusCode ? 'blocked' : 'error' };
+}
+
+/** Instagram: embed resmi. views hanya untuk video; embed yang ditolak bisa berarti dihapus, privat, atau embed dimatikan */
+export function instagramPage(html) {
+	const json = (key) => int(new RegExp(`${key}\\\\*":\\s*(?:\\{\\\\*"count\\\\*":)?(\\d+)`).exec(html)?.[1]);
+	const social = /class="SocialProof"[^>]*>([\s\S]{0,1500})/.exec(html)?.[1].replace(/<[^>]+>/g, ' ');
+	const likes = json('edge_liked_by') ?? parseCount(/^\s*([\d.,]+\s*[KMB]?)\s+likes?\b/i.exec(social ?? '')?.[1]);
+	const stats = { views: json('video_view_count'), likes, reposts: null, replies: json('edge_media_to_comment') };
+	if (stats.views !== null || stats.likes !== null) return { state: 'ok', stats };
+	return { state: /EmbedBroken|EmbedIsBroken/.test(html) ? 'blocked' : 'error' };
+}
+
+/** Threads: embed resmi, ikon berurutan suka · balas · repost · kirim; tanpa angka = 0 */
+export function threadsPage(html) {
+	const bar = /class="ActionBarContainer">([\s\S]*?)<\/div>/.exec(html)?.[1];
+	if (!bar) return { state: /not available/i.test(html) ? 'blocked' : 'error' };
+	const n = bar.split('class="ActionBarIcon"').slice(1).map((s) => {
+		const c = /class="ActionBarCount">([^<]*)</.exec(s);
+		return c ? parseCount(c[1]) : 0;
+	});
+	if (n.length !== 4) return { state: 'error' };
+	return { state: 'ok', stats: { views: null, likes: n[0], replies: n[1], reposts: n[2] } };
+}
+
+/**
+ * Pelengkap dari halaman postingan untuk angka yang tidak ada di embed:
+ * Threads → views; Instagram → likes & komentar dari deskripsi pratinjau ("12 likes, 3 comments - …").
+ */
+export function extraStats(platform, html) {
+	if (platform === 'threads') {
+		// beberapa nilai berbeda = ada postingan lain di halaman, tidak pasti milik siapa
+		const v = new Set([...html.matchAll(/"view_counts":(\d+)/g)].map((m) => m[1]));
+		return { views: v.size === 1 ? int([...v][0]) : null };
+	}
+	const m = /property="og:description" content="([\d.,]+[KMB]?) likes?, ([\d.,]+[KMB]?) comments?\b/i.exec(html);
+	return m ? { likes: parseCount(m[1]), replies: parseCount(m[2]) } : {};
+}
+
+/** Isi angka yang masih kosong dengan pelengkap; embed yang ditolak tetap ok bila pelengkapnya punya likes */
+export function mergeStats(res, extra) {
+	if (res.state !== 'ok' && (extra.likes ?? null) === null) return res;
+	const stats = { views: null, likes: null, reposts: null, replies: null, ...res.stats };
+	for (const k in extra) stats[k] ??= extra[k];
+	return { state: 'ok', stats };
 }

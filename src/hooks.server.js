@@ -72,7 +72,7 @@ async function runReminderJob() {
 	}
 }
 
-// ---- Tugas terjadwal: engagement X & YouTube (tiap 15 menit; jadwal per rekap di engagement-core.js)
+// ---- Tugas terjadwal: engagement (tiap 15 menit; jadwal per rekap di engagement-core.js)
 async function runEngagementJob() {
 	try {
 		const res = await runEngagement();

@@ -1,14 +1,14 @@
 <script>
 	import { Eye, Heart, Repeat2, MessageCircle, SearchX } from '@lucide/svelte';
 	import { fmtCompact, fmtNum } from '#lib/constants.js';
-	/** Engagement terakhir rekap (X & YouTube) dalam satu baris kecil; r: baris rekap (engState, views, likes, reposts, replies) */
+	/** Engagement terakhir rekap dalam satu baris kecil; r: baris rekap (engState, views, likes, reposts, replies) */
 	let { r } = $props();
 	const items = $derived(
 		[
 			[Eye, r.views, 'views'],
 			[Heart, r.likes, 'likes'],
-			[Repeat2, r.reposts, 'repost'],
-			[MessageCircle, r.replies, r.platform === 'youtube' ? 'komentar' : 'balasan']
+			[Repeat2, r.reposts, r.platform === 'tiktok' ? 'share' : 'repost'],
+			[MessageCircle, r.replies, ['youtube', 'instagram', 'tiktok'].includes(r.platform) ? 'komentar' : 'balasan']
 		].filter(([, v]) => v !== null && v !== undefined)
 	);
 </script>

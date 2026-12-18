@@ -1,0 +1,1 @@
+ALTER TABLE "recap_engagement" ADD COLUMN "post_url" text;

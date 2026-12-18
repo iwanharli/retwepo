@@ -214,7 +214,7 @@ export const notifications = pgTable(
 	(t) => [index('notifications_user_idx').on(t.userId, t.createdAt)]
 );
 
-// Engagement terakhir tiap rekap (X & YouTube), diambil berkala oleh job di hooks.server.js (lihat engagement.js).
+// Engagement terakhir tiap rekap (ENGAGEMENT_PLATFORMS), diambil berkala oleh job di hooks.server.js (lihat engagement.js).
 // state: ok | notfound (postingan dihapus/tidak ada) | blocked (privat) | error (layanan gagal)
 // url: URL saat diambil — bila rekap diedit ke URL lain, data dianggap usang dan diambil ulang
 export const recapEngagement = pgTable(
@@ -224,6 +224,8 @@ export const recapEngagement = pgTable(
 			.primaryKey()
 			.references(() => recaps.id, { onDelete: 'cascade' }),
 		url: text('url').notNull(),
+		// URL postingan hasil mengurai link share (vt.tiktok.com, threads.com/share, …); null bila url sudah URL asli
+		postUrl: text('post_url'),
 		state: varchar('state', { length: 12 }).notNull(),
 		views: integer('views'),
 		likes: integer('likes'),

@@ -12,6 +12,7 @@
 	import Chart from '#lib/components/Chart.svelte';
 	import RangeFilter from '#lib/components/RangeFilter.svelte';
 	import RecapCard from '#lib/components/RecapCard.svelte';
+	import RecapMasonry from '#lib/components/RecapMasonry.svelte';
 	import RecapDrawer from '#lib/components/RecapDrawer.svelte';
 	import Pagination from '#lib/components/Pagination.svelte';
 	import ActionDialog from '#lib/components/ActionDialog.svelte';
@@ -162,9 +163,9 @@
 </div>
 {#if data.recent.rows.length}
 	<RecapDrawer detailBase="/admin/recaps" showOwner>
-		<div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 lg:gap-6 2xl:grid-cols-4">
-			{#each data.recent.rows as r (r.id)}<RecapCard {r} href="/admin/recaps/{r.id}" />{/each}
-		</div>
+		<RecapMasonry rows={data.recent.rows}>
+			{#snippet card(r)}<RecapCard {r} href="/admin/recaps/{r.id}" />{/snippet}
+		</RecapMasonry>
 	</RecapDrawer>
 	<Pagination current={data.recent.page} total={data.recent.total} perPage={data.recent.perPage} />
 {:else}

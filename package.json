@@ -9,6 +9,7 @@
     "preview": "vite preview",
     "start": "node build",
     "check": "svelte-kit sync && svelte-check",
+    "test": "node --test src/lib/server/*.test.js",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
     "db:studio": "drizzle-kit studio",

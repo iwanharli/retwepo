@@ -7,7 +7,8 @@ Aplikasi web untuk mencatat (merekap) postingan dan panel yang dibuat user di ak
 - Pakai skill `ponytail` (kode) dan `caveman` (gaya jawaban) dari `.claude/skills/`.
   Sumber: `DietrichGebert/ponytail@96608e0`, `JuliusBrussee/caveman@2e068f7`.
 - Ikuti struktur, konvensi, dan bahasa penamaan yang sudah ada di repo ini.
-- Jalankan formatter/linter dan test sebelum menyatakan selesai. Test: belum ada test otomatis; tambahkan untuk logika non-trivial.
+- Jalankan formatter/linter dan test sebelum menyatakan selesai. Cek: `npm run check` (svelte-check; perlu `npm install` dulu).
+  Test: `npm test` (`node:test`, berkas `src/lib/server/*.test.js`); tambahkan untuk logika non-trivial.
 
 ## Git
 

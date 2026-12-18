@@ -4,6 +4,7 @@
 	import Chart from '#lib/components/Chart.svelte';
 	import RangeFilter from '#lib/components/RangeFilter.svelte';
 	import PlatformIcon from '#lib/components/PlatformIcon.svelte';
+	import PlatformTag from '#lib/components/PlatformTag.svelte';
 	import Avatar from '#lib/components/Avatar.svelte';
 	import { ChartLine, ChartPie, ChartBarStacked, Trophy, Flame, Grid3x3, ChartColumn, UserPlus, MoonStar, ArrowRight, PartyPopper, Eye, Layers, FileText, Reply, UserCheck, CalendarDays, Gauge, Users, Activity, AtSign, Image, Link2, LayoutDashboard, Clock, Megaphone, Hash, TrendingUp, TrendingDown, BadgeCheck, ShieldCheck, TriangleAlert, X, Heart, Repeat2, MessageCircle, Sparkles, ScanSearch, ChartNoAxesColumn } from '@lucide/svelte';
 	import { page } from '$app/state';
@@ -395,9 +396,12 @@
 	});
 
 	// peringkat user & akun: jumlah rekap atau engagement (?rank=views|likes)
-	const metric = (x) => (data.rank === 'total' ? x.total : x[data.rank]);
-	const metricText = (x) => (data.rank === 'total' ? fmtNum(x.total) : fmtCompact(x[data.rank]));
-	const RANKS = [['total', 'Jumlah rekap'], ['views', 'Views'], ['likes', 'Likes']];
+	const metric = (x) => (data.rank === 'total' ? x.total : (x[data.rank] ?? 0));
+	const metricText = (x) => (data.rank === 'total' ? fmtNum(x.total) : x[data.rank] === null ? '—' : fmtCompact(x[data.rank]));
+	const RANKS = [['total', 'Jumlah rekap'], ['views', 'Views'], ['likes', 'Likes'], ['reposts', 'Repost/share'], ['comments', 'Komentar'], ['avg_views', 'Views per rekap']];
+	const rankName = $derived(RANKS.find(([r]) => r === data.rank)[1].toLowerCase());
+	// ukuran postingan teratas: jumlah rekap & rata-rata tidak berlaku untuk satu postingan → views
+	const postKey = $derived(['likes', 'reposts', 'comments'].includes(data.rank) ? data.rank : 'views');
 	function rankHref(r) {
 		const u = new URLSearchParams(page.url.search);
 		if (r === 'total') u.delete('rank');
@@ -685,17 +689,18 @@
 {#if data.tab === 'pengguna'}
 <div class="mb-4 flex flex-wrap items-center gap-2 text-sm">
 	<span class="text-slate-500">Urutkan peringkat:</span>
-	<div class="flex rounded-lg bg-slate-100 p-0.5">
+	<div class="scroll-none flex max-w-full overflow-x-auto rounded-lg bg-slate-100 p-0.5">
 		{#each RANKS as [r, label] (r)}
-			<a href={rankHref(r)} data-sveltekit-reset="false" class="rounded-md px-3 py-1 font-medium transition {data.rank === r ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-800'}">{label}</a>
+			<a href={rankHref(r)} data-sveltekit-reset="false" class="shrink-0 rounded-md px-3 py-1 font-medium whitespace-nowrap transition {data.rank === r ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-800'}">{label}</a>
 		{/each}
 	</div>
-	{#if data.rank !== 'total'}<span class="text-xs text-slate-400">engagement dari rekap periode ini</span>{/if}
+	{#if data.rank === 'avg_views'}<span class="text-xs text-slate-400">rata-rata views rekap periode ini; hanya yang punya minimal {data.minAvg} rekap ber-views</span>
+	{:else if data.rank !== 'total'}<span class="text-xs text-slate-400">engagement dari rekap periode ini</span>{/if}
 </div>
 <div class="grid gap-6 xl:grid-cols-2">
 	<!-- User teraktif -->
 	<div class="card p-0">
-		{@render head(Trophy, data.rank === 'total' ? 'User teraktif' : 'User engagement tertinggi', `Peringkat ${RANKS.find(([r]) => r === data.rank)[1].toLowerCase()} periode ini`, '/admin/members?sort=month&dir=desc', 'bg-amber-50 text-amber-600')}
+		{@render head(Trophy, data.rank === 'total' ? 'User teraktif' : 'User engagement tertinggi', `Peringkat ${rankName} periode ini`, '/admin/members?sort=month&dir=desc', 'bg-amber-50 text-amber-600')}
 		<ol class="divide-y divide-slate-100">
 			{#each s.topUsers as u, i}
 				<li>
@@ -731,7 +736,7 @@
 
 	<!-- Akun sosmed teraktif -->
 	<div class="card p-0">
-		{@render head(Flame, data.rank === 'total' ? 'Akun sosmed teraktif' : 'Akun engagement tertinggi', data.rank === 'total' ? 'Akun dengan rekap terbanyak periode ini' : `Peringkat ${data.rank} periode ini`, '/admin/social?sort=month&dir=desc', 'bg-rose-50 text-rose-600')}
+		{@render head(Flame, data.rank === 'total' ? 'Akun sosmed teraktif' : 'Akun engagement tertinggi', data.rank === 'total' ? 'Akun dengan rekap terbanyak periode ini' : `Peringkat ${rankName} periode ini`, '/admin/social?sort=month&dir=desc', 'bg-rose-50 text-rose-600')}
 		<ol class="divide-y divide-slate-100">
 			{#each s.topAccounts as a, i}
 				<li>
@@ -767,6 +772,43 @@
 			{/each}
 		</ol>
 	</div>
+</div>
+
+<!-- postingan teratas -->
+<div class="card mt-6 p-0">
+	{@render head(Sparkles, 'Postingan teratas', `10 rekap dengan ${{ views: 'views', likes: 'likes', reposts: 'repost/share', comments: 'komentar' }[postKey]} tertinggi periode ini`, null, 'bg-violet-50 text-violet-600')}
+	{#if s.topPosts.length}
+		<div class="overflow-x-auto">
+			<table class="table table-cards table-compact md:min-w-[860px]">
+				<thead>
+					<tr>
+						<th class="w-12">#</th>
+						<th>Rekap</th>
+						<th class="w-40">Pemilik</th>
+						<th class="w-32">Diposting</th>
+						{#each [['views', 'Views'], ['likes', 'Likes'], ['reposts', 'Repost'], ['comments', 'Komentar']] as [key, lbl] (key)}
+							<th class="w-24 text-right {postKey === key ? 'text-slate-900' : ''}">{lbl}</th>
+						{/each}
+					</tr>
+				</thead>
+				<tbody>
+					{#each s.topPosts as r, i (r.id)}
+						<tr class="hover:bg-slate-50/70">
+							<td class="font-semibold text-slate-400" data-label="Peringkat">{i + 1}</td>
+							<td data-label=""><a href="/admin/recaps/{r.id}" class="hover:underline"><PlatformTag platform={r.platform} username={r.username} /></a></td>
+							<td class="truncate text-slate-600" data-label="Pemilik">{r.owner}</td>
+							<td class="text-slate-500" data-label="Diposting">{fmtDate(r.posted_at)}</td>
+							{#each [['views', 'Views'], ['likes', 'Likes'], ['reposts', 'Repost'], ['comments', 'Komentar']] as [key, lbl] (key)}
+								<td class="text-right {postKey === key ? 'font-semibold text-slate-900' : 'text-slate-600'}" data-label={lbl} title={r[key] === null ? 'Tidak tersedia' : fmtNum(r[key])}>{r[key] === null ? '—' : fmtCompact(r[key])}</td>
+							{/each}
+						</tr>
+					{/each}
+				</tbody>
+			</table>
+		</div>
+	{:else}
+		<p class="p-10 text-center text-sm text-slate-500">Belum ada rekap dengan angka engagement pada periode ini.</p>
+	{/if}
 </div>
 
 

@@ -5,6 +5,9 @@ import { dayList } from './dates.js';
 import { platformCond } from './filters.js';
 import { qualityByBucket } from './issues.js';
 
+/** Minimal rekap ber-views agar views rata-rata ikut peringkat */
+export const MIN_AVG = 5;
+
 const rows = async (q) => [...(await db.execute(q))];
 const one = async (q) => (await db.execute(q))[0];
 
@@ -17,7 +20,14 @@ const iso = (d) => d.toISOString();
 export async function adminStats(range) {
 	const { from, to, platforms = [], campaign = null, rank = 'total' } = range;
 	// urutan peringkat user & akun: jumlah rekap, atau engagement (views / likes) rekap periode ini
-	const rankBy = sql.raw(rank === 'views' ? 'views DESC, total DESC' : rank === 'likes' ? 'likes DESC, total DESC' : 'total DESC');
+	const rankBy = sql.raw(rank === 'total' ? 'total DESC' : `${rank} DESC NULLS LAST, total DESC`);
+	// kolom engagement peringkat; avg_views hanya untuk yang punya cukup rekap ber-views, supaya 1 postingan viral tidak langsung juara
+	const engCols = sql`coalesce(sum(e.views), 0)::float8 AS views,
+					coalesce(sum(e.likes), 0)::float8 AS likes,
+					coalesce(sum(e.reposts), 0)::float8 AS reposts,
+					coalesce(sum(e.replies), 0)::float8 AS comments,
+					CASE WHEN count(e.views) >= ${MIN_AVG} THEN avg(e.views)::float8 END AS avg_views,
+					count(e.views)::int AS views_n`;
 	// rentang satu hari → tren per jam (24 titik), selain itu per hari
 	const hourly = from === to;
 	const bucketFmt = hourly ? 'HH24' : 'YYYY-MM-DD';
@@ -43,7 +53,7 @@ export async function adminStats(range) {
 		LEFT JOIN recap_engagement e ON e.recap_id = r.id
 		WHERE r.posted_at >= ${s} AND r.posted_at < ${e} ${P}`;
 
-	const [kpi, prev, totals, daily, byPlatform, heat, topUsers, topAccounts, growth, buckets, inactive, engagement] =
+	const [kpi, prev, totals, daily, byPlatform, heat, topUsers, topAccounts, growth, buckets, inactive, engagement, topPosts] =
 		await Promise.all([
 			one(kpiQuery(start, end)),
 			one(kpiQuery(prevStart, prevEnd)),
@@ -81,8 +91,7 @@ export async function adminStats(range) {
 					count(*) FILTER (WHERE r.type = 'post')::int AS posts,
 					count(*) FILTER (WHERE r.type = 'reply')::int AS replies,
 					count(DISTINCT (r.posted_at AT TIME ZONE ${TZ})::date)::int AS active_days,
-					coalesce(sum(e.views), 0)::float8 AS views,
-					coalesce(sum(e.likes), 0)::float8 AS likes
+					${engCols}
 				FROM active_recaps r JOIN social_accounts a ON a.id = r.social_account_id JOIN users u ON u.id = r.user_id
 				LEFT JOIN recap_engagement e ON e.recap_id = r.id
 				WHERE r.posted_at >= ${start} AND r.posted_at < ${end} ${P}
@@ -93,8 +102,7 @@ export async function adminStats(range) {
 					count(*)::int AS total,
 					count(*) FILTER (WHERE r.type = 'post')::int AS posts,
 					count(*) FILTER (WHERE r.type = 'reply')::int AS replies,
-					coalesce(sum(e.views), 0)::float8 AS views,
-					coalesce(sum(e.likes), 0)::float8 AS likes
+					${engCols}
 				FROM active_recaps r JOIN social_accounts a ON a.id = r.social_account_id JOIN users u ON u.id = a.user_id
 				LEFT JOIN recap_engagement e ON e.recap_id = r.id
 				WHERE r.posted_at >= ${start} AND r.posted_at < ${end} ${P}
@@ -145,7 +153,16 @@ export async function adminStats(range) {
 				WHERE r.posted_at >= ${start} AND r.posted_at < ${end} AND r.url IS NOT NULL
 					AND a.platform::text IN ${ENGAGEMENT_PLATFORMS} ${P}
 				GROUP BY c.id, c.name, c.sort_order, a.platform
-				ORDER BY c.sort_order, c.id, a.platform`)
+				ORDER BY c.sort_order, c.id, a.platform`),
+
+			// postingan teratas menurut ukuran peringkat (jumlah rekap & rata-rata → views)
+			rows(sql`
+				SELECT r.id, r.type, r.url, r.posted_at, a.platform, a.username, coalesce(u.nickname, u.email) AS owner,
+					e.views::float8 AS views, e.likes::float8 AS likes, e.reposts::float8 AS reposts, e.replies::float8 AS comments
+				FROM active_recaps r JOIN social_accounts a ON a.id = r.social_account_id JOIN users u ON u.id = r.user_id
+				JOIN recap_engagement e ON e.recap_id = r.id AND e.url = r.url AND e.state = 'ok'
+				WHERE r.posted_at >= ${start} AND r.posted_at < ${end} ${P}
+				ORDER BY ${sql.raw({ likes: 'e.likes', reposts: 'e.reposts', comments: 'e.replies' }[rank] ?? 'e.views')} DESC NULLS LAST, r.id DESC LIMIT 10`)
 		]);
 
 	const [{ inactive_count }] = await db.execute(sql`
@@ -184,7 +201,8 @@ export async function adminStats(range) {
 		growth,
 		buckets: BUCKETS.map((b) => ({ bucket: b, users: bucketMap[b] ?? 0 })),
 		inactive,
-		engagement
+		engagement,
+		topPosts
 	};
 }
 
@@ -278,8 +296,15 @@ export async function userStats(userId, range) {
 			SELECT a.id, a.platform, a.username, a.status, a.status_note, a.created_at,
 				count(r.id)::int AS total,
 				count(r.id) FILTER (WHERE r.posted_at >= ${start} AND r.posted_at < ${end})::int AS in_range,
-				max(r.posted_at) AS last_at
+				max(r.posted_at) AS last_at,
+				-- engagement rekap periode ini; hasil dari URL lama (rekap diedit) tidak dipakai
+				sum(e.views) FILTER (WHERE r.posted_at >= ${start} AND r.posted_at < ${end})::float8 AS views,
+				sum(e.likes) FILTER (WHERE r.posted_at >= ${start} AND r.posted_at < ${end})::float8 AS likes,
+				sum(e.reposts) FILTER (WHERE r.posted_at >= ${start} AND r.posted_at < ${end})::float8 AS reposts,
+				sum(e.replies) FILTER (WHERE r.posted_at >= ${start} AND r.posted_at < ${end})::float8 AS comments,
+				count(e.views) FILTER (WHERE r.posted_at >= ${start} AND r.posted_at < ${end})::int AS views_n
 			FROM social_accounts a LEFT JOIN active_recaps r ON r.social_account_id = a.id
+			LEFT JOIN recap_engagement e ON e.recap_id = r.id AND e.url = r.url
 			WHERE a.user_id = ${userId} GROUP BY a.id ORDER BY a.created_at`),
 		one(sql`
 			SELECT count(*)::int AS total,

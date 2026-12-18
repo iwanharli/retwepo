@@ -2,7 +2,7 @@
 	import { toastResult } from '#lib/toast.svelte.js';
 	import { enhance } from '$app/forms';
 	import { invalidate, invalidateAll } from '$app/navigation';
-	import { PLATFORMS, PLATFORM_KEYS, USER_STATUS, ACCOUNT_STATUS, fmtDate, fmtNum } from '#lib/constants.js';
+	import { PLATFORMS, PLATFORM_KEYS, USER_STATUS, ACCOUNT_STATUS, fmtDate, fmtNum, fmtCompact } from '#lib/constants.js';
 	import Badge from '#lib/components/Badge.svelte';
 	import Stat from '#lib/components/Stat.svelte';
 	import Chart from '#lib/components/Chart.svelte';
@@ -38,7 +38,7 @@
 	const accounts = $derived.by(() => {
 		const { key, dir } = accSort;
 		const val = (a) => (key.endsWith('_at') ? (a[key] ? new Date(a[key]).getTime() : null) : typeof a[key] === 'string' ? a[key].toLowerCase() : a[key]);
-		return [...st.perAccount].sort((a, b) => {
+		return st.perAccount.map((a) => ({ ...a, avg_views: a.views_n ? a.views / a.views_n : null })).sort((a, b) => {
 			const x = val(a), y = val(b);
 			if (x === y) return 0;
 			if (x === null) return 1; // kosong selalu di akhir
@@ -47,14 +47,22 @@
 		});
 	});
 
+	// kolom engagement tabel akun (rekap periode ini)
+	const ENG = [['views', 'Views'], ['likes', 'Likes'], ['reposts', 'Repost'], ['comments', 'Komentar'], ['avg_views', 'Views/rekap']];
+	const eng = (v) => (v === null || v === undefined ? '—' : fmtCompact(v));
+
 	// akun per platform; terbuka bila akunnya sedikit atau ada yang menunggu ditinjau, selain itu diringkas
 	const groups = $derived(
 		PLATFORM_KEYS.map((key) => {
 			const list = accounts.filter((a) => a.platform === key);
-			const sum = (k) => list.reduce((n, a) => n + a[k], 0);
+			const sum = (k) => list.reduce((n, a) => n + (a[k] ?? 0), 0);
+			// engagement grup: null bila tidak satu pun akunnya punya angka itu
+			const eng = Object.fromEntries(ENG.map(([k]) => [k, list.some((a) => a[k] !== null) ? sum(k) : null]));
+			const viewsN = sum('views_n');
 			const last = Math.max(0, ...list.map((a) => (a.last_at ? new Date(a.last_at).getTime() : 0)));
 			return {
 				key, list, inRange: sum('in_range'), total: sum('total'), lastAt: last ? new Date(last) : null,
+				...eng, avg_views: viewsN ? eng.views / viewsN : null,
 				counts: Object.keys(ACCOUNT_STATUS).map((k) => [k, list.filter((a) => a.status === k).length]).filter(([, n]) => n)
 			};
 		}).filter((g) => g.list.length)
@@ -171,15 +179,18 @@
 				{#if u.status === 'approved'}<AddAccountDialog user={{ ...u, accounts: st.perAccount.filter((a) => a.status === 'approved') }} triggerClass="btn btn-soft-brand btn-sm" />{/if}
 			</div>
 		</div>
-		<table class="table table-cards table-compact mt-2 md:min-w-[920px]">
+		<table class="table table-cards table-compact mt-2 md:min-w-[1440px]">
 			<thead>
 				<tr>
 					<SortTh key="username" label="Akun" sort={accSort} onsort={sortAccounts} />
-					<SortTh key="status" label="Status" sort={accSort} onsort={sortAccounts} class="w-36" />
-					<SortTh key="in_range" label="Rekap (periode / total)" sort={accSort} onsort={sortAccounts} defaultDir="desc" align="right" class="w-48" />
-					<SortTh key="last_at" label="Terakhir" sort={accSort} onsort={sortAccounts} defaultDir="desc" class="w-36" />
-					<SortTh key="created_at" label="Diajukan" sort={accSort} onsort={sortAccounts} defaultDir="desc" class="w-36" />
-					<th class="w-28"></th>
+					<SortTh key="status" label="Status" sort={accSort} onsort={sortAccounts} class="w-32" />
+					<SortTh key="in_range" label="Rekap (periode / total)" sort={accSort} onsort={sortAccounts} defaultDir="desc" align="right" class="w-44" />
+					{#each ENG as [key, label] (key)}
+						<SortTh {key} {label} sort={accSort} onsort={sortAccounts} defaultDir="desc" align="right" class="w-24" />
+					{/each}
+					<SortTh key="last_at" label="Terakhir" sort={accSort} onsort={sortAccounts} defaultDir="desc" class="w-32" />
+					<SortTh key="created_at" label="Diajukan" sort={accSort} onsort={sortAccounts} defaultDir="desc" class="w-32" />
+					<th class="w-24"></th>
 				</tr>
 			</thead>
 			<tbody>
@@ -197,6 +208,7 @@
 						</td>
 						<td data-label="Status"><div class="text-xs leading-snug text-slate-600">{g.counts.map(([k, n]) => `${fmtNum(n)} ${ACCOUNT_STATUS[k].label.toLowerCase()}`).join(', ')}</div></td>
 						<td class="text-right font-medium" data-label="Rekap (periode / total)">{fmtNum(g.inRange)} / {fmtNum(g.total)}</td>
+						{#each ENG as [key, label] (key)}<td class="text-right font-medium" data-label={label} title={g[key] === null ? 'Belum ada angka' : fmtNum(Math.round(g[key]))}>{eng(g[key])}</td>{/each}
 						<td class="text-slate-500" data-label="Terakhir">{fmtDate(g.lastAt)}</td>
 						<td class="max-md:!hidden" colspan="2"></td>
 					</tr>
@@ -208,6 +220,7 @@
 								{#if a.status_note}<div class="text-xs text-slate-500">{a.status_note}</div>{/if}
 							</td>
 							<td class="text-right" data-label="Rekap (periode / total)">{fmtNum(a.in_range)} / {fmtNum(a.total)}</td>
+							{#each ENG as [key, label] (key)}<td class="text-right text-slate-600" data-label={label} title={a[key] === null ? 'Belum ada angka' : fmtNum(Math.round(a[key]))}>{eng(a[key])}</td>{/each}
 							<td class="text-slate-500" data-label="Terakhir">{fmtDate(a.last_at)}</td>
 							<td class="text-slate-500" data-label="Diajukan">{fmtDate(a.created_at)}</td>
 							<td class="text-right" data-cell="actions">

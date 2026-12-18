@@ -33,6 +33,8 @@ const FIXED = [
 ];
 
 const N = 80;
+// kolom campaign_id wajib (migrasi 0008): bagi rekap ke kampanye yang ada
+const CAMPAIGNS = (await sql`SELECT id FROM campaigns ORDER BY sort_order, id`).map((c) => c.id);
 let recapCount = 0;
 for (let i = 0; i < N; i++) {
 	const fixed = FIXED[i];
@@ -84,6 +86,7 @@ for (let i = 0; i < N; i++) {
 			rows.push({
 				user_id: u.id,
 				social_account_id: a.id,
+				campaign_id: pick(CAMPAIGNS),
 				type,
 				url: `https://${HOST[a.platform]}/${a.username}/status/${id}`,
 				target_url: type === 'reply' && Math.random() < 0.6 ? `https://${HOST[a.platform]}/someone/status/${id.slice(3)}` : null,

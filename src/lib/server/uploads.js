@@ -74,8 +74,12 @@ export async function deleteScreenshot(rel) {
 // ---- Thumbnail untuk kartu rekap: 480×300 (rasio kartu 16:10), dipotong dari bagian atas, ~10–20 KB
 export const thumbPath = (rel) => rel.replace(/\.webp$/, '.thumb.webp');
 
-export function makeThumb(input) {
-	return sharp(input).resize({ width: 480, height: 300, fit: 'cover', position: 'top' }).webp({ quality: 70, effort: 4 }).toBuffer();
+// thumbnail kartu (masonry): rasio asli, lebar 480, screenshot panjang dipotong dari atas sampai 1,6× lebar
+export async function makeThumb(input) {
+	const { width = 480, height = 300 } = await sharp(input).metadata();
+	const w = Math.min(480, width);
+	const h = Math.min(Math.round((height * w) / width), Math.round(w * 1.6));
+	return sharp(input).resize({ width: w, height: h, fit: 'cover', position: 'top' }).webp({ quality: 70, effort: 4 }).toBuffer();
 }
 
 /** Ambil thumbnail; bila belum ada (screenshot lama), buat dari gambar asli lalu simpan */

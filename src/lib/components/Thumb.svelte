@@ -3,8 +3,9 @@
 	 * Gambar kecil screenshot untuk kartu/tabel: memuat versi thumbnail (ringan),
 	 * kotak berkilau selama memuat, lalu muncul dengan fade-in.
 	 * dim: tampilkan redup & abu-abu (rekap yang dihapus)
+	 * natural: tinggi mengikuti rasio gambar (kartu masonry), bukan mengisi kotak induk
 	 */
-	let { path, alt = '', class: cls = '', dim = false } = $props();
+	let { path, alt = '', class: cls = '', dim = false, natural = false } = $props();
 	let img = $state();
 	let loaded = $state(false);
 	let failed = $state(false);
@@ -16,11 +17,11 @@
 	const look = $derived(!loaded ? 'opacity-0' : dim ? 'opacity-50 grayscale' : 'opacity-100');
 </script>
 
-<span class="relative block size-full overflow-hidden {loaded ? 'bg-slate-100' : 'sk rounded-none'}">
+<span class="relative block overflow-hidden {natural ? '' : 'size-full'} {loaded ? 'bg-slate-100' : 'sk rounded-none'}">
 	{#if !failed}
 		<img
 			bind:this={img}
-			src="/uploads/{path}?thumb"
+			src="/uploads/{path}?thumb=2"
 			{alt}
 			loading="lazy"
 			decoding="async"
@@ -28,7 +29,7 @@
 			height="300"
 			onload={() => (loaded = true)}
 			onerror={() => (failed = true)}
-			class="size-full object-cover object-top transition-[opacity,transform] duration-300 {look} {cls}"
+			class="{natural ? 'h-auto w-full' : 'size-full object-cover object-top'} transition-[opacity,transform] duration-300 {look} {cls}"
 		/>
 	{/if}
 </span>

@@ -69,6 +69,22 @@
 		return () => io.disconnect();
 	});
 
+	// masonry: tiap kartu masuk ke kolom yang perkiraan tingginya paling pendek (kartu bergambar ≈ 2,6× kartu
+	// tanpa gambar). Dihitung berurutan, jadi data tambahan dari infinite scroll tidak menggeser kartu lama.
+	// Sebelum terukur (render server) dipakai 3 kolom; layar kecil tetap 1 kolom lewat CSS.
+	let width = $state(0);
+	const cols = $derived(!width ? 3 : width >= 1800 ? 5 : width >= 1536 ? 4 : width >= 1024 ? 3 : width >= 640 ? 2 : 1);
+	const lanes = $derived.by(() => {
+		const out = Array.from({ length: cols }, () => []);
+		const h = Array(cols).fill(0);
+		for (const r of rows) {
+			const c = h.indexOf(Math.min(...h));
+			out[c].push(r);
+			h[c] += r.screenshotPath ? 2.6 : 1;
+		}
+		return out;
+	});
+
 	function removeRow(id) {
 		rows = rows.filter((r) => r.id !== id);
 		total -= 1;
@@ -134,14 +150,20 @@
 	{/if}
 {/snippet}
 
+<svelte:window bind:innerWidth={width} />
+
 {#if rows.length}
 	<RecapDrawer {detailBase} {showOwner} actions={drawerActions}>
 	{#if view === 'list'}
 		<RecapTable {rows} {showOwner} {detailBase} {sort} actions={del} />
 	{:else}
-		<div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 lg:gap-6 2xl:grid-cols-4 min-[1800px]:grid-cols-5">
-			{#each rows as r (r.id)}
-				<RecapCard {r} href="{detailBase}/{r.id}" owner={showOwner ? (r.nickname ?? r.email) : null}>{@render del(r)}</RecapCard>
+		<div class="flex items-start gap-4 lg:gap-5 {width ? '' : 'max-sm:flex-col'}">
+			{#each lanes as lane, c (c)}
+				<div class="flex min-w-0 flex-1 flex-col gap-4 lg:gap-5 {width ? '' : 'max-sm:w-full'}">
+					{#each lane as r (r.id)}
+						<RecapCard {r} href="{detailBase}/{r.id}" owner={showOwner ? (r.nickname ?? r.email) : null}>{@render del(r)}</RecapCard>
+					{/each}
+				</div>
 			{/each}
 		</div>
 	{/if}

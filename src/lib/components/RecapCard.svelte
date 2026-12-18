@@ -25,60 +25,63 @@
 	};
 </script>
 
-<article class="group flex flex-col overflow-hidden rounded-xl border bg-white shadow-card transition hover:-translate-y-0.5 hover:shadow-md {r.deletedAt ? 'border-rose-200' : 'border-slate-200/80'}">
-	{#snippet badges()}
-		{#if r.campaign}<span class="rounded-md shadow-sm [&>span]:bg-white/95"><CampaignBadge name={r.campaign} /></span>{:else}<span></span>{/if}
-		<span class="rounded-md shadow-sm [&>span]:bg-white/95"><TypeBadge type={r.type} /></span>
-	{/snippet}
-	{#if shot}
-		<!-- bukti + label kampanye & tipe melayang di atasnya -->
-		<div class="relative">
-			<a href={href ?? `/uploads/${shot}`} target={href ? undefined : '_blank'} class="block aspect-[16/10] overflow-hidden bg-slate-100">
-				<Thumb path={shot} alt="screenshot" dim={Boolean(r.deletedAt)} class="group-hover:scale-[1.03]" />
-			</a>
-			<div class="pointer-events-none absolute inset-x-2.5 top-2.5 flex flex-wrap items-start justify-between gap-1.5">{@render badges()}</div>
-		</div>
-	{:else}
-		<!-- tanpa screenshot: kartu ringkas, label di baris atas -->
-		<div class="flex flex-wrap items-start justify-between gap-1.5 border-b border-slate-100 bg-slate-50/70 px-2.5 py-2">{@render badges()}</div>
-	{/if}
-
-	<div class="flex flex-1 flex-col gap-3 p-4">
-		<!-- akun & pemilik: tidak dipotong, boleh turun baris -->
-		<div class="flex items-start gap-3">
-			<PlatformIcon platform={r.platform} size={36} />
-			<div class="min-w-0 flex-1">
-				<div class="text-sm font-semibold break-all text-slate-900">@{r.username}</div>
-				<div class="text-xs text-slate-500">
-					{PLATFORMS[r.platform]?.label}{#if owner} · oleh <b class="font-medium text-slate-700">{owner}</b>{/if}
-				</div>
+<!-- tinggi kartu mengikuti isi (screenshot rasio asli) — disusun masonry oleh RecapFeed -->
+<article class="group flex flex-col overflow-hidden rounded-2xl border bg-white shadow-card transition duration-200 hover:-translate-y-0.5 hover:shadow-lg hover:shadow-slate-900/[0.07] {r.deletedAt ? 'border-rose-200' : 'border-slate-200/80 hover:border-brand-200'}">
+	<!-- akun & pemilik: tidak dipotong, boleh turun baris -->
+	<div class="flex items-start gap-3 p-4 pb-3">
+		<PlatformIcon platform={r.platform} size={38} />
+		<div class="min-w-0 flex-1">
+			<div class="text-sm leading-snug font-semibold break-all text-slate-900">@{r.username}</div>
+			<div class="mt-0.5 text-xs text-slate-500">
+				{PLATFORMS[r.platform]?.label}{#if owner} · oleh <b class="font-medium text-slate-700">{owner}</b>{/if}
 			</div>
 		</div>
+		<TypeBadge type={r.type} />
+	</div>
+
+	{#if shot}
+		<a href={href ?? `/uploads/${shot}`} target={href ? undefined : '_blank'} class="relative mx-4 block overflow-hidden rounded-xl bg-slate-100 ring-1 ring-slate-900/[0.06]">
+			<Thumb path={shot} alt="screenshot" natural dim={Boolean(r.deletedAt)} class="transition-transform duration-500 group-hover:scale-[1.02]" />
+			<!-- bayangan bawah: tanda screenshot panjang dipotong -->
+			<span class="pointer-events-none absolute inset-x-0 bottom-0 h-10 bg-gradient-to-t from-slate-900/10 to-transparent"></span>
+		</a>
+	{/if}
+
+	<div class="flex-1 space-y-2.5 px-4 pt-3 pb-4">
+		{#if r.campaign || r.dupCount}
+			<div class="flex flex-wrap items-center gap-1.5">
+				{#if r.campaign}<CampaignBadge name={r.campaign} />{/if}
+				{#if r.dupCount}<DuplicateBadge count={r.dupCount} />{/if}
+			</div>
+		{/if}
 		{#if r.deletedAt}<DeletedNotice {r} compact />{/if}
-		{#if r.dupCount}<div class="flex flex-wrap items-center gap-2 text-xs"><DuplicateBadge count={r.dupCount} /></div>{/if}
 		{#if r.url}
-			<a href={r.url} target="_blank" rel="noopener noreferrer" class="flex items-start gap-1.5 rounded-lg bg-slate-50 px-2.5 py-2 text-xs text-brand-600 hover:bg-brand-50 hover:underline">
+			<a href={r.url} target="_blank" rel="noopener noreferrer" class="flex items-start gap-1.5 rounded-lg bg-slate-50 px-2.5 py-2 text-xs text-brand-600 ring-1 ring-slate-100 transition hover:bg-brand-50 hover:ring-brand-100">
 				<Link2 class="mt-px size-3.5 shrink-0" /><span class="flex-1 break-all">{host(r.url)}</span><UrlIssueBadge url={r.url} platform={r.platform} username={r.username} />
 			</a>
 		{/if}
 		{#if target}
-			<a href={target} target="_blank" rel="noopener noreferrer" class="flex items-start gap-1.5 text-xs text-slate-500 hover:underline">
+			<a href={target} target="_blank" rel="noopener noreferrer" class="flex items-start gap-1.5 px-1 text-xs text-slate-500 hover:text-slate-700 hover:underline">
 				<CornerDownRight class="mt-px size-3.5 shrink-0" /><span class="break-all">target: {host(target)}</span>
 			</a>
 		{/if}
-		<div class="mt-auto flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3 text-xs text-slate-500">
+	</div>
+
+	<div class="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 bg-slate-50/60 px-4 py-2.5 text-xs text-slate-500">
+		<span class="flex items-center gap-2">
 			{#if href}
-				<span class="flex items-center gap-2"><a {href} class="flex items-center gap-1 hover:text-brand-600 hover:underline"><Clock class="size-3.5" />{fmtDate(at, true)}</a><EditedBadge at={edited} compact /></span>
+				<a {href} class="flex items-center gap-1 hover:text-brand-600 hover:underline"><Clock class="size-3.5" />{fmtDate(at, true)}</a>
 			{:else}
-				<span class="flex items-center gap-2"><span class="flex items-center gap-1"><Clock class="size-3.5" />{fmtDate(at, true)}</span><EditedBadge at={edited} compact /></span>
+				<span class="flex items-center gap-1"><Clock class="size-3.5" />{fmtDate(at, true)}</span>
 			{/if}
-			<div class="flex flex-wrap items-center justify-end gap-1.5">
-				{#if children}
-					{@render children()}
-				{:else if href}
-					<a {href} class="btn btn-secondary btn-sm"><Eye /> Detail</a>
-				{/if}
-			</div>
+			<EditedBadge at={edited} compact />
+		</span>
+		<div class="flex flex-wrap items-center justify-end gap-1.5">
+			{#if children}
+				{@render children()}
+			{:else if href}
+				<a {href} class="btn btn-secondary btn-sm"><Eye /> Detail</a>
+			{/if}
 		</div>
 	</div>
 </article>

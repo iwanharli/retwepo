@@ -98,7 +98,7 @@
 		<div class="card-header">
 			<div class="card-title">Postingan asli</div>
 		</div>
-		<div class="h-[70vh] max-h-[680px] min-h-96"><OriginalMedia platform={r.platform} url={r.url} /></div>
+		<div class="flex max-h-[80vh] flex-col"><OriginalMedia platform={r.platform} url={r.url} /></div>
 	</section>
 	</div>
 	{/if}

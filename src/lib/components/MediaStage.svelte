@@ -56,10 +56,11 @@
 		</button>
 	</div>
 
-	<div class="min-h-0 flex-1 overflow-hidden rounded-[18px] shadow-[0_30px_80px_-20px_rgba(0,0,0,0.7)] ring-1 ring-white/10 {wide ? 'w-full max-w-6xl' : 'w-[min(480px,calc(100vw-760px))]'}">
+	<!-- tinggi mengikuti isi, maks. setinggi layar -->
+	<div class="flex min-h-0 flex-col overflow-hidden rounded-[18px] shadow-[0_30px_80px_-20px_rgba(0,0,0,0.7)] ring-1 ring-white/10 {wide ? 'w-full max-w-4xl' : 'w-[min(480px,calc(100vw-760px))]'}">
 		{#if tab === 'shot'}
-			<div class="flex h-full items-center justify-center bg-[#05080d] p-2">
-				<img src="/uploads/{r.screenshotPath}" alt="Screenshot bukti" class="max-h-full max-w-full object-contain" />
+			<div class="scroll-thin flex min-h-0 justify-center overflow-y-auto bg-[#05080d] p-2">
+				<img src="/uploads/{r.screenshotPath}" alt="Screenshot bukti" class="h-auto max-w-full object-contain" />
 			</div>
 		{:else}
 			<OriginalMedia platform={r.platform} url={r.url} />

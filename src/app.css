@@ -280,3 +280,16 @@ body::before {
 		display: none;
 	}
 }
+
+/* Scrollbar tipis untuk panel gelap (media postingan asli) */
+@utility scroll-thin {
+	scrollbar-width: thin;
+	scrollbar-color: rgb(255 255 255 / 0.18) transparent;
+}
+/* Track slider: geser tanpa scrollbar terlihat */
+@utility scroll-none {
+	scrollbar-width: none;
+	&::-webkit-scrollbar {
+		display: none;
+	}
+}

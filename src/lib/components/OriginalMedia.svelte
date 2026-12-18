@@ -1,52 +1,46 @@
 <script>
-	import {
-		ExternalLink,
-		LoaderCircle,
-		ChevronLeft,
-		ChevronRight,
-		MessageCircle,
-		Repeat2,
-		Heart,
-		Eye,
-		Link2Off,
-		CornerDownRight,
-		SearchX,
-		Lock,
-		CloudOff,
-		RefreshCw,
-		ImageOff
-	} from '@lucide/svelte';
+	import { ExternalLink, LoaderCircle, MessageCircle, Repeat2, Heart, Eye, Link2Off, SearchX, Lock, CloudOff, RefreshCw } from '@lucide/svelte';
 	import { PLATFORMS, fmtNum, fmtDate } from '#lib/constants.js';
-	import { embedFor, youtubeId } from '#lib/embed.js';
+	import { embedFor, youtubeId, isShareLink } from '#lib/embed.js';
+	import MediaSlider from './MediaSlider.svelte';
 
 	/**
-	 * Media asli postingan rekap, mengisi penuh wadahnya (latar gelap):
-	 * X → kartu post dari fxtwitter (foto/video bisa diputar), cadangan embed resmi X;
-	 * platform lain → player / embed resmi platform.
-	 * Apa pun yang gagal tampil sebagai keterangan rapi + tombol ke sumbernya, bukan halaman error platform.
+	 * Media asli postingan rekap (latar gelap). Tingginya mengikuti isi, dibatasi wadah (wadah = flex kolom
+	 * dengan tinggi/maks. tinggi); isi yang lebih panjang digulir dengan scrollbar tipis.
+	 * X → thread dari fxtwitter (post induk bila membalas, slider foto/video), cadangan embed resmi X;
+	 * platform lain → player / embed resmi; link share pendek diurai dulu ke URL aslinya.
+	 * Apa pun yang gagal tampil sebagai keterangan rapi + tombol ke sumbernya.
 	 */
 	let { platform, url } = $props();
 
-	const embed = $derived(embedFor(platform, url));
 	const label = $derived(PLATFORMS[platform]?.label ?? 'sumber');
 	const SLOW_MS = 12000;
 
-	// cek dulu di server (X: isi post; YouTube: video masih ada & boleh di-embed)
-	let check = $state(null); // { state, post? } | null saat memuat
-	let attempt = $state(0); // naik saat "Coba lagi" → iframe dimuat ulang
-	let loaded = $state(false);
-	let slow = $state(false);
-	let idx = $state(0);
-	let broken = $state(new Set()); // src media / avatar yang gagal dimuat
+	// link share → URL asli
+	let resolved = $state(null); // { state, url } | null
+	$effect(() => {
+		const u = url;
+		resolved = null;
+		if (!isShareLink(u)) return;
+		let live = true;
+		fetch(`/app/media/resolve?u=${encodeURIComponent(u)}`)
+			.then((r) => (r.ok ? r.json() : { state: 'error' }))
+			.catch(() => ({ state: 'error' }))
+			.then((d) => live && (resolved = d));
+		return () => (live = false);
+	});
+	const sharing = $derived(isShareLink(url));
+	const realUrl = $derived(sharing ? resolved?.url : url);
+	const embed = $derived(realUrl ? embedFor(platform, realUrl) : null);
 
-	const checkUrl = $derived(embed?.kind === 'x' ? `/app/media/x/${embed.id}` : platform === 'youtube' && embed ? `/app/media/youtube/${youtubeId(url)}` : null);
-
+	// cek di server: X → isi post; YouTube → video masih ada & boleh disematkan
+	let check = $state(null);
+	let attempt = $state(0); // "Coba lagi" → muat ulang
+	const checkUrl = $derived(embed?.kind === 'x' ? `/app/media/x/${embed.id}` : platform === 'youtube' && embed ? `/app/media/youtube/${youtubeId(realUrl)}` : null);
 	$effect(() => {
 		const u = checkUrl;
 		attempt;
 		check = null;
-		idx = 0;
-		broken = new Set();
 		if (!u) return;
 		let live = true;
 		fetch(u)
@@ -56,60 +50,84 @@
 		return () => (live = false);
 	});
 
-	// iframe yang tak kunjung selesai dimuat → keterangan "lama dimuat"
-	$effect(() => {
-		attempt;
-		if (!frame) return;
-		loaded = false;
-		slow = false;
-		const t = setTimeout(() => (slow = true), SLOW_MS);
-		return () => clearTimeout(t);
-	});
-
-	const status = $derived(!embed ? 'none' : checkUrl && !check ? 'checking' : (check?.state ?? 'ok'));
-	// iframe dipakai: platform embed; X hanya bila fxtwitter gagal
+	const status = $derived(
+		sharing && !resolved ? 'checking' : !embed ? 'none' : checkUrl && !check ? 'checking' : (check?.state ?? 'ok')
+	);
+	// iframe: embed platform; X hanya bila fxtwitter gagal
 	const frame = $derived(
-		!embed || ['checking', 'notfound', 'blocked'].includes(status)
+		['checking', 'none', 'notfound', 'blocked'].includes(status)
 			? null
 			: embed.kind === 'iframe'
 				? embed
 				: status === 'error'
-					? { src: `https://platform.twitter.com/embed/Tweet.html?id=${embed.id}&theme=dark&dnt=true`, tall: true }
+					? { src: `https://platform.twitter.com/embed/Tweet.html?id=${embed.id}&theme=dark&dnt=true`, height: 600, maxW: 550 }
 					: null
 	);
 	const post = $derived(status === 'ok' && embed?.kind === 'x' ? check?.post : null);
-	const item = $derived(post?.items[Math.min(idx, post.items.length - 1)]);
-	const step = (d) => (idx = (idx + d + post.items.length) % post.items.length);
-	const fail = (src) => (broken = new Set([...broken, src]));
+	let badAvatar = $state(new Set()); // avatar yang gagal dimuat → inisial
 
-	const NOTICES = {
+	// ---- iframe: tinggi dari laporan embed (Instagram, Threads), error player TikTok, lama dimuat
+	let frameEl = $state();
+	let loaded = $state(false);
+	let slow = $state(false);
+	let measured = $state(null);
+	let failed = $state(false);
+	$effect(() => {
+		attempt;
+		if (!frame) return;
+		loaded = slow = failed = false;
+		measured = null;
+		const t = setTimeout(() => (slow = true), SLOW_MS);
+		const onmessage = (e) => {
+			if (!frameEl || e.source !== frameEl.contentWindow) return;
+			let d = e.data;
+			if (typeof d === 'number' || (typeof d === 'string' && /^\d+$/.test(d))) d = { type: 'MEASURE', details: { height: Number(d) } }; // Threads: tinggi saja
+			else if (typeof d === 'string') {
+				try {
+					d = JSON.parse(d);
+				} catch {
+					return;
+				}
+			}
+			if (d?.type === 'MEASURE' && d.details?.height > 100) measured = Math.ceil(d.details.height); // Instagram, Threads
+			if (d?.['x-tiktok-player'] && (d.type === 'onError' || d.type === 'onPlayerError')) failed = true;
+		};
+		window.addEventListener('message', onmessage);
+		return () => {
+			clearTimeout(t);
+			window.removeEventListener('message', onmessage);
+		};
+	});
+
+	// teks balasan X diawali @mention yang dibalas — disembunyikan seperti di X
+	const body = (p) => (p.replyingTo ? p.text.replace(/^(?:@\w+\s+)+/, '') : p.text);
+	const ago = (p) => [p.author.handle && `@${p.author.handle}`, p.createdAt && fmtDate(p.createdAt, true)].filter(Boolean).join(' · ');
+
+	const NOTICES = $derived({
 		none: { icon: Link2Off, tone: 'text-slate-300', title: 'Pratinjau tidak tersedia' },
 		notfound: { icon: SearchX, tone: 'text-rose-300', title: 'Postingan tidak ditemukan', text: 'Mungkin sudah dihapus pemiliknya atau URL-nya salah.' },
 		blocked: { icon: Lock, tone: 'text-amber-300', title: 'Tidak bisa ditampilkan di sini', text: 'Postingan ini privat atau pemiliknya mematikan fitur sematan.' },
+		failed: { icon: CloudOff, tone: 'text-amber-300', title: 'Pratinjau gagal dimuat', text: `${label} menolak menampilkan postingan ini sekarang. Coba lagi, atau lihat langsung di sumbernya.` },
 		slow: { icon: CloudOff, tone: 'text-amber-300', title: 'Pratinjau lama dimuat', text: 'Layanan sedang lambat atau postingan dibatasi. Coba lagi, atau lihat langsung di sumbernya.' }
-	};
+	});
 </script>
 
 {#snippet source(cls = '')}
-	<a href={url} target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1.5 text-xs font-medium text-white ring-1 ring-white/15 hover:bg-white/20 {cls}">
+	<a href={url} target="_blank" rel="noopener noreferrer" class="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-white/10 px-3 py-1.5 text-xs font-medium text-white ring-1 ring-white/15 hover:bg-white/20 {cls}">
 		<ExternalLink class="size-3.5" /> Buka di {label}
 	</a>
 {/snippet}
 
-{#snippet loading()}
-	<div class="absolute inset-0 flex items-center justify-center gap-2 text-sm text-slate-400"><LoaderCircle class="size-4 animate-spin" /> Memuat postingan asli…</div>
-{/snippet}
-
-{#snippet notice(kind)}
+{#snippet notice(kind, overlay = false)}
 	{@const n = NOTICES[kind]}
-	<div class="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 bg-[#05080d] p-6 text-center">
+	<div class="flex flex-col items-center justify-center gap-3 bg-[#05080d] p-8 text-center {overlay ? 'absolute inset-0 z-10' : 'min-h-80'}">
 		<span class="flex size-16 items-center justify-center rounded-full bg-white/5 ring-1 ring-white/10 {n.tone}"><n.icon class="size-7" strokeWidth={1.6} /></span>
 		<div class="text-base font-semibold">{n.title}</div>
 		<p class="max-w-xs text-sm text-slate-400">
 			{kind === 'none' ? (url ? `Format URL ini tidak bisa ditampilkan langsung. Lihat di ${label}.` : 'Rekap ini tidak menyertakan URL postingan.') : n.text}
 		</p>
 		<div class="mt-1 flex flex-wrap justify-center gap-2">
-			{#if kind === 'slow'}
+			{#if kind === 'slow' || kind === 'failed'}
 				<button type="button" class="inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1.5 text-xs font-medium text-slate-900 hover:bg-slate-200" onclick={() => attempt++}>
 					<RefreshCw class="size-3.5" /> Coba lagi
 				</button>
@@ -119,26 +137,67 @@
 	</div>
 {/snippet}
 
-<div class="relative flex h-full w-full flex-col overflow-hidden bg-[#05080d] text-slate-100">
-	{#if status === 'none' || status === 'notfound' || status === 'blocked'}
+{#snippet avatar(p, size)}
+	{#if p.author.avatar && !badAvatar.has(p.author.avatar)}
+		<img src={p.author.avatar} alt="" class="{size} shrink-0 rounded-full bg-white/10 object-cover" onerror={() => (badAvatar = new Set([...badAvatar, p.author.avatar]))} />
+	{:else}
+		<span class="flex {size} shrink-0 items-center justify-center rounded-full bg-white/10 text-sm font-semibold uppercase">{(p.author.name ?? p.author.handle ?? '?')[0]}</span>
+	{/if}
+{/snippet}
+
+<!-- satu post X: kolom avatar (+ garis ke balasan) & isi -->
+{#snippet tweet(p, isParent)}
+	<div class="flex gap-3">
+		<div class="flex flex-col items-center">
+			{@render avatar(p, isParent ? 'size-9' : 'size-10')}
+			{#if isParent}<span class="mt-1.5 w-0.5 flex-1 rounded-full bg-white/15"></span>{/if}
+		</div>
+		<div class="min-w-0 flex-1 {isParent ? 'pb-5' : ''}">
+			<div class="flex min-w-0 items-baseline gap-1.5 text-sm">
+				<b class="truncate">{p.author.name ?? '—'}</b><span class="truncate text-slate-400">{ago(p)}</span>
+			</div>
+			{#if !isParent && p.replyingTo}<div class="text-xs text-slate-400">Membalas <span class="text-sky-400">@{p.replyingTo}</span></div>{/if}
+			{#if body(p)}<p class="mt-1 text-[15px] leading-relaxed break-words whitespace-pre-line {isParent ? 'line-clamp-6 text-slate-300' : ''}">{body(p)}</p>{/if}
+			{#if p.items.length}<div class="mt-3"><MediaSlider items={p.items} maxH={isParent ? 'min(40vh, 360px)' : 'min(60vh, 560px)'} /></div>{/if}
+			{#if p.quote}
+				<div class="mt-3 rounded-2xl p-3.5 ring-1 ring-white/15">
+					<div class="flex items-center gap-2 text-sm">
+						{@render avatar(p.quote, 'size-5')}
+						<b class="truncate">{p.quote.author.name}</b><span class="truncate text-slate-400">@{p.quote.author.handle}</span>
+					</div>
+					{#if p.quote.text}<p class="mt-1.5 line-clamp-4 text-sm whitespace-pre-line text-slate-300">{p.quote.text}</p>{/if}
+					{#if p.quote.items.length}<div class="mt-2"><MediaSlider items={p.quote.items} maxH="min(30vh, 280px)" /></div>{/if}
+				</div>
+			{/if}
+		</div>
+	</div>
+{/snippet}
+
+<div class="flex min-h-0 w-full flex-col overflow-hidden bg-[#05080d] text-slate-100">
+	{#if status === 'checking'}
+		<div class="flex min-h-80 items-center justify-center gap-2 text-sm text-slate-400"><LoaderCircle class="size-4 animate-spin" /> Memuat postingan asli…</div>
+	{:else if status === 'none' || status === 'notfound' || status === 'blocked'}
 		{@render notice(status)}
-	{:else if status === 'checking'}
-		{@render loading()}
 	{:else if frame}
-		<div class="relative flex min-h-0 flex-1 items-center justify-center">
-			{#if !loaded}{@render loading()}{/if}
+		<div class="scroll-thin relative min-h-0 overflow-y-auto">
+			{#if !loaded}<div class="absolute inset-0 flex min-h-80 items-center justify-center gap-2 text-sm text-slate-400"><LoaderCircle class="size-4 animate-spin" /> Memuat postingan asli…</div>{/if}
 			{#key attempt}
 				<iframe
+					bind:this={frameEl}
 					src={frame.src}
 					title="Postingan asli di {label}"
-					class="relative {frame.tall ? 'h-full w-full max-w-[480px]' : 'aspect-video w-full'} transition-opacity duration-300 {loaded ? 'opacity-100' : 'opacity-0'}"
+					class="mx-auto block w-full border-0 transition-opacity duration-300 {loaded ? 'opacity-100' : 'opacity-0'}"
+					style:max-width="{frame.maxW}px"
+					style:aspect-ratio={frame.ratio ?? null}
+					style:height={frame.ratio ? null : `${measured ?? frame.height}px`}
+					scrolling={measured ? 'no' : null}
 					allow="autoplay; clipboard-write; encrypted-media; picture-in-picture; web-share"
 					allowfullscreen
 					referrerpolicy="strict-origin-when-cross-origin"
 					onload={() => (loaded = true)}
 				></iframe>
 			{/key}
-			{#if slow && !loaded}{@render notice('slow')}{/if}
+			{#if failed}{@render notice('failed', true)}{:else if slow && !loaded}{@render notice('slow', true)}{/if}
 		</div>
 		<!-- isi embed tidak bisa dibaca (beda domain): selalu sediakan jalan ke sumbernya -->
 		<div class="flex shrink-0 items-center justify-between gap-3 border-t border-white/10 px-4 py-2.5 text-xs text-slate-400">
@@ -146,57 +205,14 @@
 			{@render source()}
 		</div>
 	{:else if post}
-		<article class="flex h-full flex-col overflow-y-auto">
-			<header class="flex items-center gap-3 px-5 pt-5">
-				{#if post.author.avatar && !broken.has(post.author.avatar)}
-					<img src={post.author.avatar} alt="" class="size-11 rounded-full bg-white/10" onerror={() => fail(post.author.avatar)} />
-				{:else}
-					<span class="flex size-11 shrink-0 items-center justify-center rounded-full bg-white/10 font-semibold uppercase">{(post.author.name ?? post.author.handle ?? '?')[0]}</span>
-				{/if}
-				<div class="min-w-0 flex-1">
-					<div class="truncate font-semibold">{post.author.name ?? '—'}</div>
-					<div class="truncate text-sm text-slate-400">@{post.author.handle}{post.createdAt ? ` · ${fmtDate(post.createdAt, true)}` : ''}</div>
-				</div>
-				{@render source('shrink-0')}
-			</header>
-			{#if post.replyingTo}<div class="flex items-center gap-1 px-5 pt-3 text-xs text-slate-400"><CornerDownRight class="size-3.5" /> Membalas @{post.replyingTo}</div>{/if}
-			{#if post.text}<p class="px-5 pt-3 text-[15px] leading-relaxed break-words whitespace-pre-line">{post.text}</p>{/if}
-
-			{#if item}
-				<div class="relative mx-5 mt-4 flex min-h-64 flex-1 items-center justify-center overflow-hidden rounded-2xl bg-black ring-1 ring-white/10">
-					{#key item.src}
-						{#if broken.has(item.src)}
-							<div class="flex flex-col items-center gap-2 p-6 text-center text-sm text-slate-400">
-								<ImageOff class="size-8" /> Media tidak bisa dimuat — mungkin sudah dihapus.
-								{@render source('mt-1')}
-							</div>
-						{:else if item.kind === 'image'}
-							<img src={item.src} alt="Media postingan" class="max-h-full max-w-full object-contain" onerror={() => fail(item.src)} />
-						{:else}
-							<!-- svelte-ignore a11y_media_has_caption -->
-							<video src={item.src} poster={item.poster} controls playsinline preload="metadata" class="max-h-full max-w-full" onerror={() => fail(item.src)}></video>
-						{/if}
-					{/key}
-					{#if post.items.length > 1}
-						<button type="button" class="absolute top-1/2 left-2 flex size-9 -translate-y-1/2 items-center justify-center rounded-full bg-black/60 ring-1 ring-white/20 hover:bg-black/80" onclick={() => step(-1)} aria-label="Media sebelumnya"><ChevronLeft class="size-5" /></button>
-						<button type="button" class="absolute top-1/2 right-2 flex size-9 -translate-y-1/2 items-center justify-center rounded-full bg-black/60 ring-1 ring-white/20 hover:bg-black/80" onclick={() => step(1)} aria-label="Media berikutnya"><ChevronRight class="size-5" /></button>
-						<span class="absolute bottom-2 left-1/2 -translate-x-1/2 rounded-full bg-black/60 px-2.5 py-0.5 text-xs">{idx + 1} / {post.items.length}</span>
-					{/if}
-				</div>
-			{/if}
-
-			{#if post.quote}
-				<div class="mx-5 mt-4 rounded-2xl p-3.5 ring-1 ring-white/15">
-					<div class="flex items-center gap-2 text-sm">
-						{#if post.quote.author.avatar && !broken.has(post.quote.author.avatar)}<img src={post.quote.author.avatar} alt="" class="size-5 rounded-full" onerror={() => fail(post.quote.author.avatar)} />{/if}
-						<b class="truncate">{post.quote.author.name}</b><span class="truncate text-slate-400">@{post.quote.author.handle}</span>
-					</div>
-					{#if post.quote.text}<p class="mt-1.5 line-clamp-4 text-sm whitespace-pre-line text-slate-300">{post.quote.text}</p>{/if}
-					{#if post.quote.items[0]?.kind === 'image' && !broken.has(post.quote.items[0].src)}<img src={post.quote.items[0].src} alt="" class="mt-2 max-h-48 rounded-xl object-cover" onerror={() => fail(post.quote.items[0].src)} />{/if}
-				</div>
-			{/if}
-
-			<footer class="mt-auto flex flex-wrap gap-x-5 gap-y-1 px-5 py-4 text-sm text-slate-400">
+		<div class="flex shrink-0 items-center justify-between gap-3 border-b border-white/10 px-5 py-3">
+			<span class="text-xs font-medium tracking-wide text-slate-400 uppercase">{post.parent ? 'Utas balasan' : 'Postingan'} di {label}</span>
+			{@render source()}
+		</div>
+		<article class="scroll-thin min-h-0 overflow-y-auto px-5 pt-4">
+			{#if post.parent}{@render tweet(post.parent, true)}{/if}
+			{@render tweet(post, false)}
+			<footer class="flex flex-wrap gap-x-5 gap-y-1 py-4 pl-[52px] text-sm text-slate-400">
 				{#each [[MessageCircle, post.stats.replies, 'balasan'], [Repeat2, post.stats.retweets, 'repost'], [Heart, post.stats.likes, 'suka'], [Eye, post.stats.views, 'dilihat']] as [Icon, n, what]}
 					{#if n !== null}<span class="flex items-center gap-1.5" title="{fmtNum(n)} {what}"><Icon class="size-4" />{fmtNum(n)}</span>{/if}
 				{/each}

@@ -1,5 +1,6 @@
 // Pratinjau postingan asli untuk detail rekap, di-cache di memori proses:
-// X → teks, penulis, foto & video dari api.fxtwitter.com; YouTube → status video lewat oEmbed.
+// X → teks, penulis, foto & video (+ post induk bila membalas) dari api.fxtwitter.com; YouTube → status video lewat oEmbed;
+// link share pendek (vt.tiktok.com, threads.com/share, facebook.com/share, …) → URL aslinya.
 // state: ok | notfound (dihapus / tidak ada) | blocked (privat / embed dimatikan) | error (layanan gagal)
 
 const TTL = 6 * 3600000;
@@ -33,7 +34,7 @@ const author = (a) => ({
 	avatar: https(a?.avatar_url)?.replace(/_normal\.|_200x200\./, '_400x400.') ?? null
 });
 
-/** Balasan fxtwitter → { text, author, items, stats, quote } atau null bila tidak ada tweet */
+/** Balasan fxtwitter → { text, author, items, stats, replyingTo, replyingToStatus, quote } atau null bila tidak ada tweet */
 export function fromFxTwitter(body) {
 	const t = body?.tweet;
 	if (!t) return null;
@@ -49,6 +50,7 @@ export function fromFxTwitter(body) {
 			views: num(t.views)
 		},
 		replyingTo: typeof t.replying_to === 'string' ? t.replying_to : null,
+		replyingToStatus: /^\d+$/.test(t.replying_to_status ?? '') ? t.replying_to_status : null,
 		items: items(t.media),
 		quote: q
 			? {
@@ -75,16 +77,22 @@ async function cached(key, load) {
 	return entry;
 }
 
-const get = (url) => fetch(url, { headers: { 'user-agent': 'retwepo-link-preview' }, signal: AbortSignal.timeout(8000) });
+const get = (url, agent = 'retwepo-link-preview') => fetch(url, { headers: { 'user-agent': agent }, redirect: 'manual', signal: AbortSignal.timeout(8000) });
 
-/** Tweet berdasarkan ID: { state, data } */
+async function tweet(id) {
+	const res = await get(`https://api.fxtwitter.com/status/${id}`);
+	if (res.status === 404) return { state: 'notfound' };
+	if (res.status === 401 || res.status === 403) return { state: 'blocked' };
+	const data = res.ok ? fromFxTwitter(await res.json()) : null;
+	return data ? { state: 'ok', data } : { state: 'error' };
+}
+
+/** Tweet berdasarkan ID: { state, data } — data.parent = post yang dibalas (bila ada & masih bisa dibaca) */
 export const xPost = (id) =>
 	cached(`x:${id}`, async () => {
-		const res = await get(`https://api.fxtwitter.com/status/${id}`);
-		if (res.status === 404) return { state: 'notfound' };
-		if (res.status === 401 || res.status === 403) return { state: 'blocked' };
-		const data = res.ok ? fromFxTwitter(await res.json()) : null;
-		return data ? { state: 'ok', data } : { state: 'error' };
+		const main = await tweet(id);
+		if (main.data?.replyingToStatus) main.data.parent = (await tweet(main.data.replyingToStatus).catch(() => null))?.data ?? null;
+		return main;
 	});
 
 /** Video YouTube bisa diputar di embed? { state } */
@@ -92,4 +100,22 @@ export const youtubeState = (id) =>
 	cached(`yt:${id}`, async () => {
 		const res = await get(`https://www.youtube.com/oembed?format=json&url=${encodeURIComponent(`https://www.youtube.com/watch?v=${id}`)}`);
 		return { state: res.ok ? 'ok' : res.status === 400 || res.status === 404 ? 'notfound' : res.status === 401 || res.status === 403 ? 'blocked' : 'error' };
+	});
+
+// link share hanya diikuti di dalam domain platform (bukan pengalihan ke situs lain)
+const PLATFORM_HOST = /(^|\.)(tiktok\.com|threads\.com|threads\.net|facebook\.com|fb\.watch|fb\.me|instagram\.com)$/i;
+
+/** URL asli dari link share pendek: { state, url } */
+export const resolveShare = (url) =>
+	cached(`share:${url}`, async () => {
+		let at = new URL(url);
+		for (let hop = 0; hop < 5; hop++) {
+			if (at.protocol !== 'https:' || !PLATFORM_HOST.test(at.hostname)) return { state: 'notfound' };
+			// crawler pratinjau link langsung diberi pengalihan ke postingan aslinya
+			const res = await get(at.href, 'facebookexternalhit/1.1');
+			const next = res.status >= 300 && res.status < 400 ? res.headers.get('location') : null;
+			if (!next) return hop ? { state: 'ok', url: at.href } : { state: 'notfound' };
+			at = new URL(next, at);
+		}
+		return { state: 'notfound' };
 	});

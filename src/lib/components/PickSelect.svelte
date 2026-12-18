@@ -24,7 +24,16 @@
 	]);
 	const picked = $derived(items.find((i) => i.value === current) ?? null);
 	const filled = $derived(Boolean(current) && current !== ALL);
+	// wajib tapi kosong saat dikirim → bingkai merah + fokus ke dropdown (bukan gelembung browser di input tersembunyi)
+	let invalid = $state(false);
+	let triggerEl = $state(null);
+	function oninvalid(e) {
+		e.preventDefault();
+		invalid = true;
+		triggerEl?.focus();
+	}
 	function pick(v) {
+		invalid = false;
 		value = v === ALL ? '' : v;
 		onchange?.();
 	}
@@ -42,9 +51,9 @@
 {/snippet}
 
 <!-- nilai untuk form; `required` tetap divalidasi browser -->
-<input class="sr-only" tabindex="-1" aria-hidden="true" {name} value={filled ? current : ''} {required} />
+<input class="sr-only" tabindex="-1" aria-hidden="true" {name} value={filled ? current : ''} {required} {oninvalid} />
 <Select.Root type="single" bind:value={current} onValueChange={pick} {items}>
-	<Select.Trigger {id} aria-label={label} class="flex w-full items-center gap-2 border px-3 text-left text-sm transition outline-none {trigger}">
+	<Select.Trigger bind:ref={triggerEl} {id} aria-label={label} aria-invalid={invalid || undefined} class="flex w-full items-center gap-2 border px-3 text-left text-sm transition outline-none {trigger} {invalid ? '!border-rose-400 ring-4 ring-rose-500/10' : ''}">
 		{@render mark(picked)}
 		<span class="min-w-0 flex-1 truncate {picked ? '' : 'text-slate-400'}">{picked?.label ?? placeholder}</span>
 		<ChevronDown class="size-4 shrink-0 opacity-50" />
@@ -72,3 +81,4 @@
 		</Select.Content>
 	</Select.Portal>
 </Select.Root>
+{#if invalid}<p class="mt-1 text-xs text-rose-600">Wajib dipilih</p>{/if}

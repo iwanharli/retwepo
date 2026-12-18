@@ -19,18 +19,22 @@
 	};
 	const str = (d) => (d ? (time ? d.toString().slice(0, 16) : d.toString()) : '');
 	let date = $state();
+	let invalid = $state(false); // wajib tapi kosong saat dikirim
+	$effect(() => {
+		if (value) invalid = false;
+	});
 	$effect.pre(() => {
 		if (str(date) !== value) date = parse(value);
 	});
 	const nav = 'flex size-8 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-900';
 </script>
 
-<input class="sr-only" tabindex="-1" aria-hidden="true" {name} {value} {required} />
+<input class="sr-only" tabindex="-1" aria-hidden="true" {name} {value} {required} oninvalid={(e) => (e.preventDefault(), (invalid = true))} />
 <DatePicker.Root bind:value={date} onValueChange={(d) => (value = str(d))} locale="id-ID" granularity={time ? 'minute' : 'day'} hourCycle={24} weekdayFormat="short" fixedWeeks>
 	<DatePicker.Input
 		{id}
 		aria-label={label}
-		class="flex h-10 w-full items-center rounded-lg border bg-white px-3 text-sm shadow-xs transition focus-within:border-brand-500 focus-within:ring-4 focus-within:ring-brand-500/10 {active ? 'border-brand-400 ring-2 ring-brand-500/15' : 'border-slate-200'}"
+		class="flex h-10 w-full items-center rounded-lg border bg-white px-3 text-sm shadow-xs transition focus-within:border-brand-500 focus-within:ring-4 focus-within:ring-brand-500/10 {invalid ? 'border-rose-400 ring-4 ring-rose-500/10' : active ? 'border-brand-400 ring-2 ring-brand-500/15' : 'border-slate-200'}"
 	>
 		{#snippet children({ segments })}
 			<span class="flex min-w-0 flex-1 items-center tabular-nums">
@@ -79,3 +83,4 @@
 		</DatePicker.Content>
 	</DatePicker.Portal>
 </DatePicker.Root>
+{#if invalid}<p class="mt-1 text-xs text-rose-600">Wajib diisi lengkap</p>{/if}

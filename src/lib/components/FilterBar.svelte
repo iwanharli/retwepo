@@ -117,7 +117,8 @@
 
 <svelte:window {onkeydown} />
 
-<form method="GET" class="mb-5" bind:this={formEl}>
+<!-- terapkan = drawer ditutup (halaman tidak dimuat ulang, jadi state `open` tetap) -->
+<form method="GET" class="mb-5" bind:this={formEl} onsubmit={() => (open = false)}>
 	{#each kept as [k, v]}<input type="hidden" name={k} value={v} />{/each}
 
 	<!-- drawer: tetap di dalam form (disembunyikan saat tertutup) agar semua isian ikut terkirim -->

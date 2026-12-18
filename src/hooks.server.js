@@ -4,6 +4,9 @@ import { db } from '#lib/server/db/index.js';
 import { uploadRoot } from '#lib/server/uploads.js';
 import { purgeDeletedRecaps } from '#lib/server/purge-core.js';
 import { runReminders } from '#lib/server/reminders.js';
+import { runEngagement } from '#lib/server/engagement.js';
+import { ENGAGEMENT_FETCH } from '$app/env/private';
+import { dev } from '$app/environment';
 import { DELETED_RETENTION_DAYS } from '#lib/constants.js';
 
 // halaman yang bisa dibuka tanpa login
@@ -69,6 +72,16 @@ async function runReminderJob() {
 	}
 }
 
+// ---- Tugas terjadwal: engagement X & YouTube (tiap 15 menit; jadwal per rekap di engagement-core.js)
+async function runEngagementJob() {
+	try {
+		const res = await runEngagement();
+		if (res && res.ok + res.notfound + res.failed) console.log(`[engagement] ${res.ok} diperbarui, ${res.notfound} tidak ditemukan, ${res.failed} gagal`);
+	} catch (e) {
+		console.error('[engagement] gagal:', e.message);
+	}
+}
+
 export function init() {
 	void db; // memastikan koneksi database sudah dibuat
 	// cegah timer ganda saat dev server memuat ulang modul
@@ -78,6 +91,12 @@ export function init() {
 	globalThis.__retwepoPurgeTimer = setInterval(runPurge, DAY_MS);
 	clearInterval(globalThis.__retwepoReminderTimer);
 	globalThis.__retwepoReminderTimer = setInterval(runReminderJob, 15 * 60 * 1000);
+	clearTimeout(globalThis.__retwepoEngagementStart);
+	clearInterval(globalThis.__retwepoEngagementTimer);
+	if (ENGAGEMENT_FETCH ? ENGAGEMENT_FETCH === 'on' : !dev) {
+		globalThis.__retwepoEngagementStart = setTimeout(runEngagementJob, 2 * 60 * 1000);
+		globalThis.__retwepoEngagementTimer = setInterval(runEngagementJob, 15 * 60 * 1000);
+	}
 }
 
 // ---- Error tak terduga: catat di log server dengan kode referensi yang juga ditampilkan ke user

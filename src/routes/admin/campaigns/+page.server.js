@@ -4,11 +4,12 @@ import { db } from '#lib/server/db/index.js';
 import { campaigns } from '#lib/server/db/schema.js';
 import { cleanCampaignName } from '#lib/server/campaigns.js';
 import { logAdmin } from '#lib/server/audit.js';
+import { parsePeriod } from '#lib/server/dates.js';
 import { notifyAllUsers } from '#lib/server/reminders.js';
 
 export async function load() {
 	const rows = await db.execute(sql`
-		SELECT c.id, c.name, c.active, c.sort_order, c.created_at,
+		SELECT c.id, c.name, c.active, c.sort_order, c.created_at, c.starts_on::text, c.ends_on::text,
 			count(r.id)::int AS total,
 			count(r.id) FILTER (WHERE r.posted_at >= now() - interval '30 days')::int AS month,
 			count(DISTINCT r.user_id)::int AS users,
@@ -65,6 +66,23 @@ export const actions = {
 		}
 		await logAdmin(locals.user, { action: 'renameCampaign', targetType: 'campaign', targetId: c.id, targetLabel: `#${name}`, meta: { before: c.name, after: name } });
 		return { success: `#${c.name} diganti menjadi #${name}` };
+	},
+
+	// periode kampanye (opsional): rekap di luar periode ditandai di detail rekap
+	period: async ({ request, locals }) => {
+		const form = await request.formData();
+		const c = await byId(form);
+		if (!c) return fail(404, { error: 'Kampanye tidak ditemukan' });
+		const [startsOn, endsOn] = parsePeriod(form.get('startsOn'), form.get('endsOn'));
+		await db.update(campaigns).set({ startsOn, endsOn }).where(eq(campaigns.id, c.id));
+		await logAdmin(locals.user, {
+			action: 'campaignPeriod',
+			targetType: 'campaign',
+			targetId: c.id,
+			targetLabel: `#${c.name}`,
+			meta: { before: [c.startsOn, c.endsOn], after: [startsOn, endsOn] }
+		});
+		return { success: startsOn || endsOn ? `Periode #${c.name} disimpan` : `Periode #${c.name} dikosongkan` };
 	},
 
 	// tutup / buka kembali: kampanye yang ditutup tidak bisa dipilih di form rekap baru

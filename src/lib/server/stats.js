@@ -28,11 +28,18 @@ export async function adminStats(range) {
 			count(DISTINCT r.user_id)::int AS active_users,
 			count(DISTINCT r.social_account_id)::int AS active_accounts,
 			count(*) FILTER (WHERE r.screenshot_path IS NOT NULL)::int AS with_shot,
-			count(*) FILTER (WHERE r.url IS NOT NULL)::int AS with_url
+			count(*) FILTER (WHERE r.url IS NOT NULL)::int AS with_url,
+			-- engagement terakhir (X & YouTube); bigint → float agar terbaca sebagai angka
+			coalesce(sum(e.views), 0)::float8 AS views,
+			coalesce(sum(e.likes), 0)::float8 AS likes,
+			coalesce(sum(e.reposts), 0)::float8 AS reposts,
+			coalesce(sum(e.replies), 0)::float8 AS eng_replies,
+			count(e.recap_id) FILTER (WHERE e.state = 'ok')::int AS tracked
 		FROM active_recaps r JOIN social_accounts a ON a.id = r.social_account_id
+		LEFT JOIN recap_engagement e ON e.recap_id = r.id
 		WHERE r.posted_at >= ${s} AND r.posted_at < ${e} ${P}`;
 
-	const [kpi, prev, totals, daily, byPlatform, heat, topUsers, topAccounts, growth, buckets, inactive] =
+	const [kpi, prev, totals, daily, byPlatform, heat, topUsers, topAccounts, growth, buckets, inactive, engagement] =
 		await Promise.all([
 			one(kpiQuery(start, end)),
 			one(kpiQuery(prevStart, prevEnd)),
@@ -111,7 +118,24 @@ export async function adminStats(range) {
 				WHERE u.status = 'approved' AND u.role = 'user'
 				GROUP BY u.id
 				HAVING max(r.posted_at) IS NULL OR max(r.posted_at) < now() - interval '7 days'
-				ORDER BY max(r.posted_at) ASC NULLS FIRST, u.reviewed_at ASC LIMIT 6`)
+				ORDER BY max(r.posted_at) ASC NULLS FIRST, u.reviewed_at ASC LIMIT 6`),
+
+			// engagement per kampanye × platform (X & YouTube); halaman menjumlahkan per kampanye & per platform
+			rows(sql`
+				SELECT c.id AS campaign_id, c.name AS campaign, a.platform,
+					count(*)::int AS recaps,
+					count(e.recap_id) FILTER (WHERE e.state = 'ok')::int AS tracked,
+					coalesce(sum(e.views), 0)::float8 AS views,
+					coalesce(sum(e.likes), 0)::float8 AS likes,
+					coalesce(sum(e.reposts), 0)::float8 AS reposts,
+					coalesce(sum(e.replies), 0)::float8 AS replies
+				FROM active_recaps r JOIN social_accounts a ON a.id = r.social_account_id
+				JOIN campaigns c ON c.id = r.campaign_id
+				LEFT JOIN recap_engagement e ON e.recap_id = r.id
+				WHERE r.posted_at >= ${start} AND r.posted_at < ${end} AND r.url IS NOT NULL
+					AND a.platform IN ('twitter', 'youtube') ${P}
+				GROUP BY c.id, c.name, c.sort_order, a.platform
+				ORDER BY c.sort_order, c.id, a.platform`)
 		]);
 
 	const [{ inactive_count }] = await db.execute(sql`
@@ -149,7 +173,8 @@ export async function adminStats(range) {
 		topAccounts,
 		growth,
 		buckets: BUCKETS.map((b) => ({ bucket: b, users: bucketMap[b] ?? 0 })),
-		inactive
+		inactive,
+		engagement
 	};
 }
 

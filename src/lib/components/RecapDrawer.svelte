@@ -3,7 +3,7 @@
 	import { page } from '$app/state';
 	import { MediaQuery } from 'svelte/reactivity';
 	import { goto, preloadData } from '$app/navigation';
-	import { X, LoaderCircle, Maximize } from '@lucide/svelte';
+	import { X, LoaderCircle, Maximize, ChevronLeft, ChevronRight } from '@lucide/svelte';
 	import { PLATFORMS, adminUserHref } from '#lib/constants.js';
 	import RecapDetail from './RecapDetail.svelte';
 	import MediaStage from './MediaStage.svelte';
@@ -23,21 +23,58 @@
 	const href = $derived(r ? `${detailBase}/${r.id}` : loadingHref);
 	const open = $derived(Boolean(r || loadingHref));
 
-	async function onclick(e) {
-		if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-		// link detail, atau seluruh kartu (data-href) selama yang diklik bukan link/tombol lain di dalamnya
-		const a = /** @type {Element} */ (e.target).closest('a[href], button, [data-href]');
-		if (!a || a.tagName === 'BUTTON' || a.getAttribute('target')) return;
-		const path = new URL(a.getAttribute('href') ?? a.getAttribute('data-href'), location.href).pathname;
-		if (/^(.*)\/\d+$/.exec(path)?.[1] !== detailBase) return;
-		e.preventDefault();
+	let list = $state();
+	let body = $state();
+
+	// path detail rekap dari elemen link/kartu; null bila bukan link detail
+	function detailPath(el) {
+		if (el.getAttribute('target')) return null;
+		const path = new URL(el.getAttribute('href') ?? el.getAttribute('data-href'), location.href).pathname;
+		return /^(.*)\/\d+$/.exec(path)?.[1] === detailBase ? path : null;
+	}
+
+	// replace: pindah rekap di dalam drawer tanpa menambah riwayat (tutup = kembali ke daftar)
+	async function show(path, replace = false) {
 		loadingHref = path;
 		const res = await preloadData(path);
 		if (loadingHref !== path) return; // ditutup sebelum selesai memuat
 		loadingHref = null;
-		if (res.type === 'loaded' && res.status === 200) goto(path, { shallow: true, state: { recap: { r: res.data.r, history: res.data.history } } });
-		else goto(path);
+		if (res.type === 'loaded' && res.status === 200) {
+			const { r, history, ctx } = res.data;
+			await goto(path, { shallow: true, replaceState: replace, state: { recap: { r, history, ctx } } });
+			body?.scrollTo(0, 0);
+		} else goto(path);
 	}
+
+	function handle(e, replace) {
+		if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+		// link detail, atau seluruh kartu (data-href) selama yang diklik bukan link/tombol lain di dalamnya
+		const a = /** @type {Element} */ (e.target).closest('a[href], button, [data-href]');
+		if (!a || a.tagName === 'BUTTON') return;
+		const path = detailPath(a);
+		if (!path) return;
+		e.preventDefault();
+		show(path, replace);
+	}
+
+	// urutan rekap di daftar: kartu masonry memakai data-order (urutan DOM-nya per kolom), tabel memakai urutan DOM
+	const paths = () => {
+		const seen = new Map();
+		[...(list?.querySelectorAll('a[href], [data-href]') ?? [])].forEach((el, i) => {
+			const p = detailPath(el);
+			const o = Number(el.closest('[data-order]')?.getAttribute('data-order') ?? i);
+			if (p && !(seen.get(p) <= o)) seen.set(p, o);
+		});
+		return [...seen].sort((a, b) => a[1] - b[1]).map(([p]) => p);
+	};
+	let nav = $state({ prev: null, next: null, pos: 0, total: 0 });
+	$effect(() => {
+		if (!r) return;
+		const all = paths();
+		const i = all.indexOf(href);
+		nav = { prev: all[i - 1] ?? null, next: i < 0 ? null : (all[i + 1] ?? null), pos: i + 1, total: all.length };
+	});
+	const step = (p) => p && show(p, true);
 
 	function close() {
 		if (data) history.back();
@@ -46,14 +83,20 @@
 
 	function onkeydown(e) {
 		// Escape milik dialog/lightbox di atas panel ditangani komponen itu sendiri
-		if (open && e.key === 'Escape' && !document.querySelector('[role=alertdialog],[data-dialog-content]')) close();
+		if (!open || document.querySelector('[role=alertdialog],[data-dialog-content]')) return;
+		if (e.key === 'Escape') close();
+		// ← → pindah rekap, kecuali saat mengetik
+		else if (r && (e.key === 'ArrowLeft' || e.key === 'ArrowRight') && !e.target.closest?.('input, textarea, select, [contenteditable]')) {
+			e.preventDefault();
+			step(e.key === 'ArrowLeft' ? nav.prev : nav.next);
+		}
 	}
 </script>
 
 <svelte:window {onkeydown} />
 
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-<div {onclick}>{@render children()}</div>
+<div bind:this={list} onclick={(e) => handle(e, false)}>{@render children()}</div>
 
 {#if r && stage.current}<MediaStage {r} right={700} />{/if}
 
@@ -72,13 +115,21 @@
 			<h2 class="truncate text-base font-semibold">{r ? `@${r.username}` : 'Detail rekap'}</h2>
 			{#if r}<p class="text-xs text-slate-500">{PLATFORMS[r.platform]?.label} · rekap #{r.id}</p>{/if}
 		</div>
+		{#if r && nav.total > 1}
+			<div class="flex items-center gap-0.5">
+				<button type="button" class="btn btn-ghost btn-icon" disabled={!nav.prev} onclick={() => step(nav.prev)} title="Rekap sebelumnya (←)" aria-label="Rekap sebelumnya"><ChevronLeft /></button>
+				{#if nav.pos}<span class="min-w-12 text-center text-xs text-slate-500 tabular-nums">{nav.pos} / {nav.total}</span>{/if}
+				<button type="button" class="btn btn-ghost btn-icon" disabled={!nav.next} onclick={() => step(nav.next)} title="Rekap berikutnya (→)" aria-label="Rekap berikutnya"><ChevronRight /></button>
+			</div>
+		{/if}
 		{#if r}<a {href} class="btn btn-ghost btn-icon" title="Buka halaman penuh" aria-label="Buka halaman penuh"><Maximize /></a>{/if}
 		<button type="button" class="btn btn-ghost btn-icon -mr-2" onclick={close} aria-label="Tutup"><X /></button>
 	</div>
 
-	<div class="min-h-0 flex-1 overflow-y-auto p-4 sm:p-5">
+	<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+	<div bind:this={body} class="min-h-0 flex-1 overflow-y-auto p-4 sm:p-5" onclick={(e) => handle(e, true)}>
 		{#if r}
-			<RecapDetail {r} history={data.history} ownerHref={showOwner ? adminUserHref(r.userId, r.userStatus) : null} compact media={!stage.current} />
+			<RecapDetail {r} history={data.history} ctx={data.ctx} link={page.url.origin + href} engagementUrl={detailBase.startsWith('/admin') ? `${href}/engagement` : null} ownerHref={showOwner ? adminUserHref(r.userId, r.userStatus) : null} compact media={!stage.current} />
 		{:else if open}
 			<div class="flex items-center justify-center gap-2 py-24 text-sm text-slate-500"><LoaderCircle class="size-4 animate-spin" /> Memuat detail…</div>
 		{/if}

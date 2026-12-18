@@ -11,7 +11,8 @@ import {
 	uniqueIndex,
 	check,
 	jsonb,
-	boolean
+	boolean,
+	date
 } from 'drizzle-orm/pg-core';
 
 export const roleEnum = pgEnum('role', ['user', 'admin']);
@@ -113,6 +114,9 @@ export const campaigns = pgTable('campaigns', {
 	name: varchar('name', { length: 60 }).notNull().unique(), // tanpa '#', mis. EconomicFrontline
 	active: boolean('active').notNull().default(true), // nonaktif = tidak muncul di form rekap
 	sortOrder: integer('sort_order').notNull().default(0),
+	// periode kampanye (opsional, tanggal WIB): rekap di luar periode ditandai di detail rekap
+	startsOn: date('starts_on'),
+	endsOn: date('ends_on'),
 	createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow()
 });
 
@@ -208,4 +212,44 @@ export const notifications = pgTable(
 		createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow()
 	},
 	(t) => [index('notifications_user_idx').on(t.userId, t.createdAt)]
+);
+
+// Engagement terakhir tiap rekap (X & YouTube), diambil berkala oleh job di hooks.server.js (lihat engagement.js).
+// state: ok | notfound (postingan dihapus/tidak ada) | blocked (privat) | error (layanan gagal)
+// url: URL saat diambil — bila rekap diedit ke URL lain, data dianggap usang dan diambil ulang
+export const recapEngagement = pgTable(
+	'recap_engagement',
+	{
+		recapId: integer('recap_id')
+			.primaryKey()
+			.references(() => recaps.id, { onDelete: 'cascade' }),
+		url: text('url').notNull(),
+		state: varchar('state', { length: 12 }).notNull(),
+		views: integer('views'),
+		likes: integer('likes'),
+		reposts: integer('reposts'),
+		replies: integer('replies'),
+		fetchedAt: timestamp('fetched_at', { withTimezone: true }).notNull().defaultNow(),
+		// null = berhenti diambil (postingan sudah lebih dari 30 hari)
+		nextAt: timestamp('next_at', { withTimezone: true }),
+		fails: integer('fails').notNull().default(0)
+	},
+	(t) => [index('recap_engagement_next_idx').on(t.nextAt)]
+);
+
+// Riwayat engagement (satu baris tiap pengambilan berhasil) untuk grafik pertumbuhan
+export const recapMetrics = pgTable(
+	'recap_metrics',
+	{
+		id: serial('id').primaryKey(),
+		recapId: integer('recap_id')
+			.notNull()
+			.references(() => recaps.id, { onDelete: 'cascade' }),
+		fetchedAt: timestamp('fetched_at', { withTimezone: true }).notNull().defaultNow(),
+		views: integer('views'),
+		likes: integer('likes'),
+		reposts: integer('reposts'),
+		replies: integer('replies')
+	},
+	(t) => [index('recap_metrics_recap_idx').on(t.recapId, t.fetchedAt)]
 );

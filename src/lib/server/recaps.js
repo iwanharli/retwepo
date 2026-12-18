@@ -1,6 +1,6 @@
 import { and, eq, gte, lt, ilike, or, asc, desc, count, isNotNull, isNull, inArray, sql } from 'drizzle-orm';
 import { db } from './db/index.js';
-import { recaps, recapEdits, socialAccounts, users, campaigns } from './db/schema.js';
+import { recaps, recapEdits, socialAccounts, users, campaigns, recapEngagement } from './db/schema.js';
 import { startOfDay, addDays, ymd, parseClock, clockValue } from './dates.js';
 import { parsePlatforms } from '#lib/constants.js';
 import { parseSort } from './sort.js';
@@ -105,7 +105,14 @@ const columns = {
 	nickname: users.nickname,
 	email: users.email,
 	ewalletProvider: users.ewalletProvider,
-	ewalletNumber: users.ewalletNumber
+	ewalletNumber: users.ewalletNumber,
+	// engagement terakhir (X & YouTube; null bila belum/tidak diambil)
+	engState: recapEngagement.state,
+	views: recapEngagement.views,
+	likes: recapEngagement.likes,
+	reposts: recapEngagement.reposts,
+	replies: recapEngagement.replies,
+	engAt: recapEngagement.fetchedAt
 };
 
 function base(fields) {
@@ -114,7 +121,8 @@ function base(fields) {
 		.from(recaps)
 		.innerJoin(socialAccounts, eq(socialAccounts.id, recaps.socialAccountId))
 		.innerJoin(users, eq(users.id, recaps.userId))
-		.innerJoin(campaigns, eq(campaigns.id, recaps.campaignId));
+		.innerJoin(campaigns, eq(campaigns.id, recaps.campaignId))
+		.leftJoin(recapEngagement, eq(recapEngagement.recapId, recaps.id));
 }
 
 // kolom tabel rekap yang bisa diurutkan
@@ -169,6 +177,8 @@ export function recapSummaryByUser(where, { perCampaign = false } = {}) {
 		replies: sql`count(*) FILTER (WHERE ${recaps.type} = 'reply')::int`,
 		duplicates: sql`count(*) FILTER (WHERE ${dupEarlier})::int`,
 		accounts: sql`count(DISTINCT ${recaps.socialAccountId})::int`,
+		views: sql`coalesce(sum(${recapEngagement.views}), 0)`.mapWith(Number),
+		likes: sql`coalesce(sum(${recapEngagement.likes}), 0)`.mapWith(Number),
 		activeDays: sql`count(DISTINCT (${recaps.postedAt} AT TIME ZONE 'Asia/Jakarta')::date)::int`,
 		firstAt: sql`min(${recaps.postedAt})`,
 		lastAt: sql`max(${recaps.postedAt})`
@@ -188,13 +198,47 @@ export async function getRecap(id, { userId = null } = {}) {
 		accountStatus: socialAccounts.status,
 		avatarUrl: users.avatarUrl,
 		userStatus: users.status,
-		deletedBy: recaps.deletedBy
+		deletedBy: recaps.deletedBy,
+		campaignActive: campaigns.active,
+		campaignStart: campaigns.startsOn,
+		campaignEnd: campaigns.endsOn
 	}).where(and(...cond));
 	if (row?.deletedBy) {
 		const [by] = await db.select({ nickname: users.nickname, email: users.email }).from(users).where(eq(users.id, row.deletedBy));
 		row.deletedByName = by?.nickname ?? by?.email ?? 'Admin';
 	}
 	return row ?? null;
+}
+
+// tanggal WIB suatu waktu, untuk dibandingkan antar-rekap di hari yang sama
+const wibDay = (t) => sql`(${t} AT TIME ZONE 'Asia/Jakarta')::date`;
+
+/**
+ * Konteks detail rekap: jumlah rekap akun & pemilik (total dan di hari posting yang sama),
+ * plus daftar rekap aktif lain dengan URL yang sama (dups: admin saja, karena memuat data user lain).
+ */
+export async function getRecapContext(r, { dups = false } = {}) {
+	const day = wibDay(sql`${r.postedAt.toISOString()}::timestamptz`);
+	const [[counts], dupRows] = await Promise.all([
+		db.execute(sql`SELECT
+			count(*) FILTER (WHERE social_account_id = ${r.accountId})::int AS "accountTotal",
+			count(*) FILTER (WHERE social_account_id = ${r.accountId} AND ${wibDay(sql`posted_at`)} = ${day})::int AS "accountDay",
+			count(*) FILTER (WHERE ${wibDay(sql`posted_at`)} = ${day})::int AS "userDay"
+			FROM active_recaps WHERE user_id = ${r.userId}`),
+		dups && r.dupCount
+			? db.execute(sql`SELECT d.id, d.posted_at AS "postedAt", d.created_at AS "createdAt", d.type,
+					s.platform, s.username, u.nickname, u.email
+				FROM active_recaps d JOIN social_accounts s ON s.id = d.social_account_id JOIN users u ON u.id = d.user_id
+				WHERE d.url_key = (SELECT url_key FROM recaps WHERE id = ${r.id}) AND d.id <> ${r.id}
+				ORDER BY d.created_at, d.id LIMIT 20`)
+			: []
+	]);
+	return { ...counts, dups: [...dupRows], metrics: await recapMetrics(r.id) };
+}
+
+/** Riwayat engagement satu rekap (untuk grafik pertumbuhan) */
+export async function recapMetrics(id) {
+	return [...(await db.execute(sql`SELECT fetched_at AS "at", views, likes, reposts, replies FROM recap_metrics WHERE recap_id = ${id} ORDER BY fetched_at LIMIT 400`))];
 }
 
 /** Riwayat edit satu rekap (terbaru dulu) + label akun untuk nilai socialAccountId */

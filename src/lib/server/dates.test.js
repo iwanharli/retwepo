@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseClock, clockValue, parsePostedAt, sameMinute } from './dates.js';
+import { parseClock, clockValue, parsePostedAt, sameMinute, parsePeriod } from './dates.js';
 import { lockedBefore, isRecapLocked } from '../constants.js';
 
 test('parsePostedAt: datetime-local WIB → Date, kosong/tidak valid → null', () => {
@@ -44,4 +44,11 @@ test('lockedBefore: bulan lalu terkunci mulai tanggal RECAP_LOCK_DAY (WIB)', () 
 	assert.equal(at('2027-01-02T08:00:00+07:00'), '2026-11-30T17:00:00.000Z'); // lintas tahun
 	assert.equal(isRecapLocked('2026-11-30T23:59:00+07:00', new Date('2026-12-05T00:00:00+07:00')), true);
 	assert.equal(isRecapLocked('2026-12-01T00:00:00+07:00', new Date('2026-12-05T00:00:00+07:00')), false);
+});
+
+test('parsePeriod: tanggal valid, kosong/tidak valid → null, terbalik ditukar', () => {
+	assert.deepEqual(parsePeriod('2026-01-01', '2026-01-31'), ['2026-01-01', '2026-01-31']);
+	assert.deepEqual(parsePeriod('2026-02-10', '2026-02-01'), ['2026-02-01', '2026-02-10']);
+	assert.deepEqual(parsePeriod('', '2026-02-30'), [null, null]);
+	assert.deepEqual(parsePeriod('2026-03-01', null), ['2026-03-01', null]);
 });

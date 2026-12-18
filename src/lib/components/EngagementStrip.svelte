@@ -1,0 +1,24 @@
+<script>
+	import { Eye, Heart, Repeat2, MessageCircle, SearchX } from '@lucide/svelte';
+	import { fmtCompact, fmtNum } from '#lib/constants.js';
+	/** Engagement terakhir rekap (X & YouTube) dalam satu baris kecil; r: baris rekap (engState, views, likes, reposts, replies) */
+	let { r } = $props();
+	const items = $derived(
+		[
+			[Eye, r.views, 'views'],
+			[Heart, r.likes, 'likes'],
+			[Repeat2, r.reposts, 'repost'],
+			[MessageCircle, r.replies, r.platform === 'youtube' ? 'komentar' : 'balasan']
+		].filter(([, v]) => v !== null && v !== undefined)
+	);
+</script>
+
+{#if r.engState === 'notfound'}
+	<div class="flex items-center gap-1.5 text-xs font-medium text-rose-600"><SearchX class="size-3.5" /> Postingan tidak ditemukan</div>
+{:else if items.length}
+	<div class="flex flex-wrap items-center gap-x-3.5 gap-y-1 text-xs text-slate-600 tabular-nums">
+		{#each items as [Icon, v, label] (label)}
+			<span class="flex items-center gap-1" title="{fmtNum(v)} {label}"><Icon class="size-3.5 text-slate-400" />{fmtCompact(v)}</span>
+		{/each}
+	</div>
+{/if}

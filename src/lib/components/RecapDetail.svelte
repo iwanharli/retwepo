@@ -11,9 +11,16 @@
 		Maximize2,
 		Wallet,
 		Download,
-		Eye
+		Eye,
+		Hash,
+		Megaphone,
+		Image,
+		Activity,
+		TriangleAlert,
+		Copy
 	} from '@lucide/svelte';
-	import { PLATFORMS, ACCOUNT_STATUS, fmtDate } from '#lib/constants.js';
+	import { page } from '$app/state';
+	import { PLATFORMS, ACCOUNT_STATUS, ENGAGEMENT_PLATFORMS, fmtDate } from '#lib/constants.js';
 	import PlatformIcon from './PlatformIcon.svelte';
 	import UrlIssueBadge from './UrlIssueBadge.svelte';
 	import TypeBadge from './TypeBadge.svelte';
@@ -27,18 +34,38 @@
 	import DuplicateBadge from './DuplicateBadge.svelte';
 	import OriginalMedia from './OriginalMedia.svelte';
 	import CopyButton from './CopyButton.svelte';
+	import EngagementPanel from './EngagementPanel.svelte';
 
 	/**
 	 * Tampilan detail satu rekap.
 	 * r: hasil getRecap(); backHref: tujuan tombol kembali
 	 * ownerHref: link ke detail pemilik (admin); actions: tombol aksi (snippet)
+	 * engagementUrl: endpoint ambil ulang engagement (admin)
+	 * ctx: konteks dari getRecapContext (+ shot: info screenshot); link: URL detail untuk disalin (default URL halaman ini)
 	 * compact: satu kolom, untuk drawer (tanpa tombol kembali); media=false: screenshot & postingan asli tampil di luar (panggung drawer)
 	 */
-	let { r, history = null, backHref = null, backLabel = 'Kembali', ownerHref = null, actions = null, compact = false, media = true } = $props();
+	let { r, history = null, ctx = null, link = null, engagementUrl = null, backHref = null, backLabel = 'Kembali', ownerHref = null, actions = null, compact = false, media = true } = $props();
 
 	let lightbox = $state(false);
 	const p = $derived(PLATFORMS[r.platform]);
 	const pretty = (u) => u?.replace(/^https?:\/\/(www\.)?/, '');
+	const shareLink = $derived(link ?? page.url.origin + page.url.pathname);
+
+	// jeda antara waktu posting dan waktu dicatat; >= 2 hari ditandai (rekap telat)
+	const lagMin = $derived(Math.round((new Date(r.createdAt) - new Date(r.postedAt)) / 60000));
+	const lagText = $derived.by(() => {
+		const m = Math.abs(lagMin);
+		const t = m < 60 ? `${m} menit` : m < 2880 ? `${Math.round(m / 60)} jam` : `${Math.round(m / 1440)} hari`;
+		return lagMin < 0 ? `${t} sebelum waktu posting` : m <= 1 ? 'langsung saat posting' : `${t} setelah posting`;
+	});
+
+	// periode kampanye (tanggal WIB); rekap di luar periode diberi peringatan
+	const postedDay = $derived(new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jakarta' }).format(new Date(r.postedAt)));
+	const outOfPeriod = $derived((r.campaignStart && postedDay < r.campaignStart) || (r.campaignEnd && postedDay > r.campaignEnd));
+	const period = $derived(
+		r.campaignStart || r.campaignEnd ? `${r.campaignStart ? fmtDate(r.campaignStart) : '…'} – ${r.campaignEnd ? fmtDate(r.campaignEnd) : 'sekarang'}` : null
+	);
+	const kb = (b) => (b < 1048576 ? `${Math.round(b / 1024)} KB` : `${(b / 1048576).toFixed(1)} MB`);
 </script>
 
 {#if backHref || actions}
@@ -126,7 +153,10 @@
 			<dl class="divide-y divide-slate-100 text-sm">
 				<div class="flex gap-3 px-5 py-3.5">
 					<dt class="flex w-36 shrink-0 items-center gap-2 text-slate-500"><CalendarClock class="size-4" /> Waktu posting</dt>
-					<dd class="font-medium">{fmtDate(r.postedAt, true)} WIB</dd>
+					<dd>
+						<div class="font-medium">{fmtDate(r.postedAt, true)} WIB</div>
+						{#if outOfPeriod}<div class="mt-1.5 flex items-center gap-1.5 text-xs font-medium text-amber-700"><TriangleAlert class="size-3.5" /> Di luar periode kampanye #{r.campaign}</div>{/if}
+					</dd>
 				</div>
 				<div class="flex gap-3 px-5 py-3.5">
 					<dt class="flex w-36 shrink-0 items-center gap-2 text-slate-500"><Link2 class="size-4" /> URL {r.type === 'reply' ? 'panel' : 'postingan'}</dt>
@@ -165,11 +195,71 @@
 					<dt class="flex w-36 shrink-0 items-center gap-2 text-slate-500"><Clock class="size-4" /> Dicatat</dt>
 					<dd>
 						{fmtDate(r.createdAt, true)}
+						<div class="mt-0.5 text-xs {lagMin >= 2880 || lagMin < 0 ? 'font-medium text-amber-700' : 'text-slate-500'}">{lagText}</div>
 						{#if r.editedAt}<div class="mt-1.5"><EditedBadge at={r.editedAt} /></div>{/if}
 					</dd>
 				</div>
+				<div class="flex gap-3 px-5 py-3.5">
+					<dt class="flex w-36 shrink-0 items-center gap-2 text-slate-500"><Megaphone class="size-4" /> Kampanye</dt>
+					<dd>
+						<div class="flex flex-wrap items-center gap-1.5 font-medium">
+							#{r.campaign}
+							{#if r.campaignActive === false}<Badge cls="bg-slate-200 text-slate-600">ditutup</Badge>{/if}
+						</div>
+						<div class="mt-0.5 text-xs text-slate-500">{period ? `Periode ${period}` : 'Tanpa periode'}</div>
+					</dd>
+				</div>
+				{#if ctx?.shot}
+					<div class="flex gap-3 px-5 py-3.5">
+						<dt class="flex w-36 shrink-0 items-center gap-2 text-slate-500"><Image class="size-4" /> Screenshot</dt>
+						<dd>
+							<div>{ctx.shot.width} × {ctx.shot.height} px · {kb(ctx.shot.bytes)}</div>
+							<div class="mt-0.5 text-xs text-slate-500">diunggah {fmtDate(ctx.shot.at, true)}</div>
+						</dd>
+					</div>
+				{/if}
+				{#if ctx}
+					<div class="flex gap-3 px-5 py-3.5">
+						<dt class="flex w-36 shrink-0 items-center gap-2 text-slate-500"><Activity class="size-4" /> Aktivitas</dt>
+						<dd class="space-y-0.5">
+							<div>Akun ini: <b>{ctx.accountTotal}</b> rekap · <b>{ctx.accountDay}</b> di hari yang sama</div>
+							<div class="text-slate-500">Pemilik: <b class="text-slate-700">{ctx.userDay}</b> rekap di hari yang sama</div>
+						</dd>
+					</div>
+				{/if}
+				<div class="flex gap-3 px-5 py-3.5">
+					<dt class="flex w-36 shrink-0 items-center gap-2 text-slate-500"><Hash class="size-4" /> ID rekap</dt>
+					<dd class="flex items-center gap-2"><span class="font-mono">#{r.id}</span><CopyButton text={shareLink} label="Salin link detail rekap" /></dd>
+				</div>
 			</dl>
 		</section>
+
+		{#if r.url && ENGAGEMENT_PLATFORMS.includes(r.platform)}<EngagementPanel {r} metrics={ctx?.metrics ?? []} refreshUrl={engagementUrl} />{/if}
+
+		{#if ctx?.dups?.length}
+			<!-- URL sama di rekap lain (admin) -->
+			<section class="card p-0">
+				<div class="card-header">
+					<div class="card-title flex items-center gap-2"><Copy class="size-4 text-orange-500" /> URL sama di {r.dupCount} rekap lain</div>
+					{#if !r.isDup}<span class="text-xs font-medium text-emerald-700">Rekap ini yang pertama</span>{/if}
+				</div>
+				<ul class="divide-y divide-slate-100 text-sm">
+					{#each ctx.dups as d, i (d.id)}
+						<li>
+							<a href="/admin/recaps/{d.id}" class="flex items-center gap-3 px-5 py-3 hover:bg-slate-50">
+								<PlatformIcon platform={d.platform} size={28} class="rounded-lg" />
+								<div class="min-w-0 flex-1">
+									<div class="truncate font-medium">@{d.username} <span class="font-normal text-slate-500">· {d.nickname ?? d.email}</span></div>
+									<div class="text-xs text-slate-500">#{d.id} · posting {fmtDate(d.postedAt, true)} · dicatat {fmtDate(d.createdAt, true)}</div>
+								</div>
+								{#if r.isDup && i === 0}<Badge cls="bg-emerald-100 text-emerald-700">pertama</Badge>{/if}
+							</a>
+						</li>
+					{/each}
+				</ul>
+				{#if r.dupCount > ctx.dups.length}<div class="border-t border-slate-100 px-5 py-2.5 text-xs text-slate-500">dan {r.dupCount - ctx.dups.length} rekap lainnya</div>{/if}
+			</section>
+		{/if}
 
 		{#if history}<RecapHistory {history} />{/if}
 

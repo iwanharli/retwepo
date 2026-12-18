@@ -23,8 +23,8 @@ export async function GET({ url }) {
 		return exportResponse(
 			url,
 			{ title: perCampaign ? 'Ringkasan rekap per kampanye' : 'Ringkasan rekap (pembayaran)', filename: `ringkasan-rekap${perCampaign ? '-per-kampanye' : ''}${range}.csv` },
-			[...(perCampaign ? ['Kampanye'] : []), 'Nickname', 'Email', 'E-wallet', 'Nomor e-wallet', 'Total rekap', 'Postingan', 'Panel', 'Duplikat', 'Total tanpa duplikat', 'Akun dipakai', 'Hari aktif', 'Rekap pertama (WIB)', 'Rekap terakhir (WIB)'],
-			rows.map((r) => [...(perCampaign ? [`#${r.campaign}`] : []), r.nickname, r.email, r.ewalletProvider, r.ewalletNumber, r.total, r.posts, r.replies, r.duplicates, r.total - r.duplicates, r.accounts, r.activeDays, wib(r.firstAt), wib(r.lastAt)]),
+			[...(perCampaign ? ['Kampanye'] : []), 'Nickname', 'Email', 'E-wallet', 'Nomor e-wallet', 'Total rekap', 'Postingan', 'Panel', 'Duplikat', 'Total tanpa duplikat', 'Akun dipakai', 'Hari aktif', 'Total views', 'Total likes', 'Rekap pertama (WIB)', 'Rekap terakhir (WIB)'],
+			rows.map((r) => [...(perCampaign ? [`#${r.campaign}`] : []), r.nickname, r.email, r.ewalletProvider, r.ewalletNumber, r.total, r.posts, r.replies, r.duplicates, r.total - r.duplicates, r.accounts, r.activeDays, r.views, r.likes, wib(r.firstAt), wib(r.lastAt)]),
 			sep
 		);
 	}
@@ -50,7 +50,8 @@ export async function GET({ url }) {
 		screenshot: [['Screenshot'], (r) => [r.screenshotPath ? `${url.origin}/uploads/${r.screenshotPath}` : '']],
 		note: [['Catatan'], (r) => [r.note]],
 		created_at: [['Dicatat (WIB)'], (r) => [wib(r.createdAt)]],
-		edited_at: [['Diedit (WIB)'], (r) => [wib(r.editedAt)]]
+		edited_at: [['Diedit (WIB)'], (r) => [wib(r.editedAt)]],
+		engagement: [['Views', 'Likes', 'Repost', 'Balasan/komentar', 'Engagement diperbarui (WIB)'], (r) => [r.views, r.likes, r.reposts, r.replies, wib(r.engAt)]]
 	};
 
 	// pratinjau cukup 5 baris + jumlah, tanpa memuat semua rekap

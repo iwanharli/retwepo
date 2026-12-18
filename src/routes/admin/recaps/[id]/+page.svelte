@@ -9,7 +9,7 @@
 
 <svelte:head><title>Rekap @{r.username} · Admin Retwepo</title></svelte:head>
 
-<RecapDetail {r} history={data.history} backHref="/admin/recaps" backLabel="Semua rekap" ownerHref={adminUserHref(r.userId, r.userStatus)}>
+<RecapDetail {r} history={data.history} ctx={data.ctx} engagementUrl="/admin/recaps/{r.id}/engagement" backHref="/admin/recaps" backLabel="Semua rekap" ownerHref={adminUserHref(r.userId, r.userStatus)}>
 	{#snippet actions()}
 		<a href="/admin/recaps?q={encodeURIComponent(r.username)}&from=&to=" class="btn btn-soft-brand"><Images /> Rekap lain akun ini</a>
 		{#if r.deletedAt}

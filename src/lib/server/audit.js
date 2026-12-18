@@ -34,6 +34,7 @@ export const LOG_ACTIONS = {
 	renameCampaign: 'Mengganti nama kampanye',
 	closeCampaign: 'Menutup kampanye',
 	openCampaign: 'Membuka kembali kampanye',
+	campaignPeriod: 'Mengatur periode kampanye',
 	announce: 'Mengirim pengumuman',
 	approveRename: 'Menyetujui ganti username',
 	rejectRename: 'Menolak ganti username'

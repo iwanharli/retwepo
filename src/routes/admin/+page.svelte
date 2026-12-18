@@ -5,15 +5,29 @@
 	import RangeFilter from '#lib/components/RangeFilter.svelte';
 	import PlatformIcon from '#lib/components/PlatformIcon.svelte';
 	import Avatar from '#lib/components/Avatar.svelte';
-	import { ChartLine, ChartPie, ChartBarStacked, Trophy, Flame, Grid3x3, ChartColumn, UserPlus, MoonStar, ArrowRight, PartyPopper, Eye, Layers, FileText, Reply, UserCheck, CalendarDays, Gauge, Users, Activity, AtSign, Image, Link2, LayoutDashboard, Clock, Megaphone, Hash, TrendingUp, TrendingDown, BadgeCheck, ShieldCheck, TriangleAlert, X } from '@lucide/svelte';
+	import { ChartLine, ChartPie, ChartBarStacked, Trophy, Flame, Grid3x3, ChartColumn, UserPlus, MoonStar, ArrowRight, PartyPopper, Eye, Layers, FileText, Reply, UserCheck, CalendarDays, Gauge, Users, Activity, AtSign, Image, Link2, LayoutDashboard, Clock, Megaphone, Hash, TrendingUp, TrendingDown, BadgeCheck, ShieldCheck, TriangleAlert, X, Heart, Repeat2, MessageCircle } from '@lucide/svelte';
 	import { page } from '$app/state';
 	import { slide } from 'svelte/transition';
 	import CampaignBadge from '#lib/components/CampaignBadge.svelte';
-	import { PLATFORMS, fmtDate, fmtNum, adminUserHref, daysAgoWib } from '#lib/constants.js';
+	import { PLATFORMS, fmtDate, fmtNum, fmtCompact, adminUserHref, daysAgoWib } from '#lib/constants.js';
 
 	let { data } = $props();
 	const s = $derived(data.stats);
 	const k = $derived(s.kpi);
+	// rata-rata engagement per rekap terpantau (bukan dibanding periode lalu: postingan lama sempat tumbuh lebih lama)
+	// engagement dijumlahkan per kampanye & per platform dari baris kampanye × platform
+	const engGroup = (key, label) => {
+		const m = new Map();
+		for (const e of s.engagement ?? []) {
+			const g = m.get(e[key]) ?? { key: e[key], label: label(e), recaps: 0, tracked: 0, views: 0, likes: 0, reposts: 0, replies: 0 };
+			for (const f of ['recaps', 'tracked', 'views', 'likes', 'reposts', 'replies']) g[f] += e[f];
+			m.set(e[key], g);
+		}
+		return [...m.values()].sort((a, b) => b.views + b.likes - (a.views + a.likes));
+	};
+	const engByCampaign = $derived(engGroup('campaign_id', (e) => `#${e.campaign}`));
+	const engByPlatform = $derived(engGroup('platform', (e) => PLATFORMS[e.platform].label));
+	const avg = (n) => (k.tracked ? `rata-rata ${fmtCompact(n / k.tracked)} per rekap` : 'belum ada data');
 	const pct = (a, b) => (b ? Math.round((a / b) * 100) : 0);
 
 	const label = (d) => d.slice(5).replace('-', '/');
@@ -472,6 +486,62 @@
 	</div>
 </div>
 
+<!-- 5. engagement X & YouTube (diambil berkala) -->
+<div class="mt-8">
+	{@render divider('Engagement', `X & YouTube · ${fmtNum(k.tracked)} rekap terpantau periode ini`)}
+	<div class="grid grid-cols-2 gap-4 lg:grid-cols-4">
+		<Stat label="Views" desc="Total tayangan postingan" value={k.views} hint={avg(k.views)} icon={Eye} tone="brand" />
+		<Stat label="Likes" desc="Total suka" value={k.likes} hint={avg(k.likes)} icon={Heart} tone="rose" />
+		<Stat label="Repost" desc="Retweet / repost (X)" value={k.reposts} hint={avg(k.reposts)} icon={Repeat2} tone="emerald" />
+		<Stat label="Balasan & komentar" desc="Reply (X) & komentar (YouTube)" value={k.eng_replies} hint={avg(k.eng_replies)} icon={MessageCircle} tone="amber" />
+	</div>
+	<div class="mt-4 grid gap-4 xl:grid-cols-2">
+		{@render engTable('Per kampanye', engByCampaign, false)}
+		{@render engTable('Per platform', engByPlatform, true)}
+	</div>
+</div>
+
+{#snippet engTable(title, list, icon)}
+	{@const max = Math.max(1, ...list.map((g) => g.views || g.likes))}
+	<div class="card overflow-hidden p-0">
+		<div class="card-header"><div class="card-title">{title}</div></div>
+		{#if list.length}
+			<div class="overflow-x-auto">
+				<table class="w-full text-sm">
+					<thead class="bg-slate-50 text-xs text-slate-500">
+						<tr>
+							<th class="px-5 py-2.5 text-left font-medium">{icon ? 'Platform' : 'Kampanye'}</th>
+							<th class="px-3 py-2.5 text-right font-medium" title="Rekap ber-URL yang engagement-nya sudah terambil / total rekap ber-URL">Terpantau</th>
+							<th class="px-3 py-2.5 text-right font-medium">Views</th>
+							<th class="px-3 py-2.5 text-right font-medium">Likes</th>
+							<th class="px-3 py-2.5 text-right font-medium">Repost</th>
+							<th class="px-5 py-2.5 text-right font-medium">Balasan</th>
+						</tr>
+					</thead>
+					<tbody class="divide-y divide-slate-100">
+						{#each list as g (g.key)}
+							<tr>
+								<td class="px-5 py-3">
+									<div class="flex items-center gap-2 font-medium">
+										{#if icon}<PlatformIcon platform={g.key} size={22} class="rounded-md" />{/if}{g.label}
+									</div>
+									<div class="mt-1.5 h-1 w-full max-w-40 overflow-hidden rounded-full bg-slate-100"><div class="h-full rounded-full bg-brand-500" style="width:{((g.views || g.likes) / max) * 100}%"></div></div>
+								</td>
+								<td class="px-3 py-3 text-right text-slate-500 tabular-nums">{fmtNum(g.tracked)}/{fmtNum(g.recaps)}</td>
+								<td class="px-3 py-3 text-right font-medium tabular-nums" title={fmtNum(g.views)}>{fmtCompact(g.views)}</td>
+								<td class="px-3 py-3 text-right tabular-nums" title={fmtNum(g.likes)}>{fmtCompact(g.likes)}</td>
+								<td class="px-3 py-3 text-right tabular-nums" title={fmtNum(g.reposts)}>{g.key === 'youtube' ? '—' : fmtCompact(g.reposts)}</td>
+								<td class="px-5 py-3 text-right tabular-nums" title={fmtNum(g.replies)}>{fmtCompact(g.replies)}</td>
+							</tr>
+						{/each}
+					</tbody>
+				</table>
+			</div>
+		{:else}
+			<p class="px-5 py-8 text-center text-sm text-slate-500">Belum ada rekap X / YouTube ber-URL pada periode ini.</p>
+		{/if}
+	</div>
+{/snippet}
 
 <div class="card mt-6 p-0">
 	{@render head(ChartLine, s.hourly ? 'Tren rekap per jam per platform' : 'Tren rekap harian per platform', s.hourly ? `Jumlah rekap per jam (WIB) · ${fmtDate(data.range.from)}` : 'Jumlah rekap per hari pada periode terpilih')}

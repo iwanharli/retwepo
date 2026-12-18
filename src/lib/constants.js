@@ -57,6 +57,14 @@ export function fmtDate(d, withTime = false) {
 	}).format(new Date(d));
 }
 
+/** Platform yang engagement-nya diambil berkala (tanpa login user) */
+export const ENGAGEMENT_PLATFORMS = ['twitter', 'youtube'];
+
+/** Angka ringkas untuk engagement: 1,2 rb · 3,4 jt */
+export function fmtCompact(n) {
+	return new Intl.NumberFormat('id-ID', { notation: 'compact', maximumFractionDigits: 1 }).format(Number(n ?? 0));
+}
+
 export function fmtNum(n) {
 	return new Intl.NumberFormat('id-ID').format(Number(n ?? 0));
 }
@@ -94,6 +102,7 @@ export const EXPORT_COLUMNS = [
 	{ key: 'note', label: 'Catatan', default: false },
 	{ key: 'created_at', label: 'Waktu dicatat', default: false },
 	{ key: 'edited_at', label: 'Waktu diedit', default: false },
+	{ key: 'engagement', label: 'Engagement (views, likes, repost, balasan — X & YouTube)', default: false },
 	{ key: 'id', label: 'ID rekap', default: false }
 ];
 

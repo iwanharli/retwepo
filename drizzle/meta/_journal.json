@@ -71,6 +71,20 @@
       "when": 1792543397586,
       "tag": "0009_account_rename",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1797618368272,
+      "tag": "0010_campaign_period",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1797619179686,
+      "tag": "0011_engagement",
+      "breakpoints": true
     }
   ]
 }

@@ -72,6 +72,18 @@ export async function deleteScreenshot(rel) {
 }
 
 // ---- Thumbnail untuk kartu rekap: 480×300 (rasio kartu 16:10), dipotong dari bagian atas, ~10–20 KB
+/** Ukuran, resolusi, dan waktu unggah screenshot (null bila file tidak ada) */
+export async function screenshotInfo(rel) {
+	if (!rel) return null;
+	try {
+		const file = path.join(uploadRoot(), rel);
+		const [st, m] = await Promise.all([fs.stat(file), sharp(file).metadata()]);
+		return { bytes: st.size, width: m.width, height: m.height, at: st.mtime };
+	} catch {
+		return null;
+	}
+}
+
 export const thumbPath = (rel) => rel.replace(/\.webp$/, '.thumb.webp');
 
 // thumbnail kartu (masonry): rasio asli, lebar 480, screenshot panjang dipotong dari atas sampai 1,6× lebar

@@ -1,11 +1,12 @@
 <script>
 	import { enhance } from '$app/forms';
-	import { Megaphone, Plus, Hash, Pencil, Lock, LockOpen, Images, LoaderCircle } from '@lucide/svelte';
+	import { Megaphone, Plus, Hash, Pencil, Lock, LockOpen, Images, LoaderCircle, CalendarRange } from '@lucide/svelte';
 	import { fmtDate, fmtNum } from '#lib/constants.js';
 	import PageHeader from '#lib/components/PageHeader.svelte';
 	import Flash from '#lib/components/Flash.svelte';
 	import Badge from '#lib/components/Badge.svelte';
 	import ActionDialog from '#lib/components/ActionDialog.svelte';
+	import DateInput from '#lib/components/DateInput.svelte';
 
 	let { data, form } = $props();
 	let name = $state('');
@@ -56,6 +57,10 @@
 					<div class="min-w-0">
 						<h2 class="truncate text-lg font-semibold">#{c.name}</h2>
 						<div class="text-xs text-slate-500">dibuat {fmtDate(c.created_at)}</div>
+						<div class="mt-0.5 flex items-center gap-1 text-xs {c.starts_on || c.ends_on ? 'text-slate-600' : 'text-slate-400'}">
+							<CalendarRange class="size-3.5" />
+							{c.starts_on || c.ends_on ? `${c.starts_on ? fmtDate(c.starts_on) : '…'} – ${c.ends_on ? fmtDate(c.ends_on) : 'sekarang'}` : 'Tanpa periode'}
+						</div>
 					</div>
 				</div>
 				{#if c.active}<Badge cls="bg-emerald-100 text-emerald-700" dot>Aktif</Badge>{:else}<Badge cls="bg-slate-200 text-slate-600" dot>Ditutup</Badge>{/if}
@@ -85,6 +90,22 @@
 					<div class="relative">
 						<Hash class="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-slate-400" />
 						<input id="rn-{c.id}" name="name" class="input pl-9" maxlength="61" value={renameTo[c.id] ?? c.name} oninput={(e) => (renameTo[c.id] = e.currentTarget.value)} required />
+					</div>
+				</ActionDialog>
+				<ActionDialog
+					action="period"
+					fields={{ id: c.id }}
+					tone="brand"
+					icon={CalendarRange}
+					title="Periode #{c.name}"
+					description="Rekap dengan waktu posting di luar periode ditandai di detail rekap. Kosongkan untuk tanpa batas."
+					confirmLabel="Simpan periode"
+					triggerClass="btn btn-secondary btn-sm"
+				>
+					{#snippet trigger()}<CalendarRange /> Periode{/snippet}
+					<div class="grid grid-cols-2 gap-3">
+						<div><label class="label" for="ps-{c.id}">Mulai</label><DateInput id="ps-{c.id}" name="startsOn" value={c.starts_on ?? ''} /></div>
+						<div><label class="label" for="pe-{c.id}">Selesai</label><DateInput id="pe-{c.id}" name="endsOn" value={c.ends_on ?? ''} /></div>
 					</div>
 				</ActionDialog>
 				{#if c.active}

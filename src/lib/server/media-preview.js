@@ -79,7 +79,7 @@ async function cached(key, load, failTtl = TTL_FAIL) {
 
 const get = (url, agent = 'retwepo-link-preview') => fetch(url, { headers: { 'user-agent': agent }, redirect: 'manual', signal: AbortSignal.timeout(8000) });
 
-async function tweet(id) {
+export async function tweet(id) {
 	const res = await get(`https://api.fxtwitter.com/status/${id}`);
 	if (res.status === 404) return { state: 'notfound' };
 	if (res.status === 401 || res.status === 403) return { state: 'blocked' };

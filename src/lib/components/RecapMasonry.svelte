@@ -12,9 +12,9 @@
 	const lanes = $derived.by(() => {
 		const out = Array.from({ length: cols }, () => []);
 		const h = Array(cols).fill(0);
-		for (const r of rows) {
+		for (const [i, r] of rows.entries()) {
 			const c = h.indexOf(Math.min(...h));
-			out[c].push(r);
+			out[c].push({ r, i });
 			h[c] += (r.screenshotPath ?? r.screenshot_path) ? 2.6 : r.url ? (r.platform === 'youtube' ? 1.9 : 1.5) : 1;
 		}
 		return out;
@@ -24,7 +24,8 @@
 <div bind:clientWidth={width} class="flex items-start gap-4 lg:gap-5 {width ? '' : 'max-sm:flex-col'}">
 	{#each lanes as lane, c (c)}
 		<div class="flex min-w-0 flex-1 flex-col gap-4 lg:gap-5 {width ? '' : 'max-sm:w-full'}">
-			{#each lane as r (r.id)}{@render card(r)}{/each}
+			<!-- data-order: urutan asli, dipakai navigasi sebelumnya/berikutnya di RecapDrawer -->
+			{#each lane as { r, i } (r.id)}<div class="contents" data-order={i}>{@render card(r)}</div>{/each}
 		</div>
 	{/each}
 </div>

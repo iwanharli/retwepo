@@ -80,3 +80,14 @@ export function dayList(from, to) {
 	for (let d = from; d <= to; d = addDays(d, 1)) out.push(d);
 	return out;
 }
+
+/** Periode kampanye dari form: tanggal YYYY-MM-DD valid atau null; terbalik ditukar */
+export function parsePeriod(from, to) {
+	const ok = (v) => {
+		const s = String(v ?? '').trim();
+		return /^\d{4}-\d{2}-\d{2}$/.test(s) && ymd(new Date(`${s}T12:00:00+07:00`)) === s ? s : null;
+	};
+	const a = ok(from);
+	const b = ok(to);
+	return a && b && a > b ? [b, a] : [a, b];
+}

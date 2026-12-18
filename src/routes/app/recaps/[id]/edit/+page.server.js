@@ -8,6 +8,7 @@ import { checkLimits, waitText } from '#lib/server/ratelimit.js';
 import { findDuplicates } from '#lib/server/duplicates.js';
 import { listCampaigns } from '#lib/server/campaigns.js';
 import { suggestUsernameUpdate } from '#lib/server/username-hint.js';
+import { sameMinute } from '#lib/server/dates.js';
 
 async function ownRecap(id, userId) {
 	const [r] = await db
@@ -79,6 +80,8 @@ export const actions = {
 
 		const parsed = await parseRecapForm(form, locals.user, { hasExistingShot: Boolean(r.screenshotPath) && !removeOld, currentCampaignId: r.campaignId });
 		if (parsed.error) return fail(400, { error: parsed.error, keep });
+		// form hanya sampai menit: menit sama → pertahankan waktu lama (detik terpotong bukan perubahan)
+		if (sameMinute(parsed.values.postedAt, r.postedAt)) parsed.values.postedAt = r.postedAt;
 
 		// URL sama sudah pernah direkap: minta konfirmasi dulu (bukan diblokir)
 		if (form.get('allowDuplicate') !== '1') {

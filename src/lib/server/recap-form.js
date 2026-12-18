@@ -2,6 +2,7 @@ import { and, eq } from 'drizzle-orm';
 import { db } from './db/index.js';
 import { socialAccounts, campaigns } from './db/schema.js';
 import { urlKey, checkRecapUrl, cleanRecapUrl } from '#lib/constants.js';
+import { parsePostedAt } from './dates.js';
 
 function cleanUrl(v) {
 	const s = String(v ?? '').trim();
@@ -45,11 +46,10 @@ export async function parseRecapForm(form, user, { hasExistingShot = false, curr
 	if (type === 'reply' && !file && !hasExistingShot) return { error: 'Rekap panel wajib menyertakan screenshot' };
 	if (!url && !file && !hasExistingShot) return { error: 'Isi minimal URL atau screenshot' };
 
-	let postedAt = new Date();
-	if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(postedRaw)) {
-		postedAt = new Date(`${postedRaw}:00+07:00`);
-		if (postedAt.getTime() > Date.now() + 5 * 60000) return { error: 'Tanggal posting tidak boleh di masa depan' };
-	}
+	// wajib diisi: dulu kosong/tidak valid diam-diam menjadi "sekarang" sehingga rekap pindah periode
+	const postedAt = parsePostedAt(postedRaw);
+	if (!postedAt) return { error: 'Isi tanggal & jam posting dengan benar' };
+	if (postedAt.getTime() > Date.now() + 5 * 60000) return { error: 'Tanggal posting tidak boleh di masa depan' };
 
 	return { values: { socialAccountId: account.id, campaignId: campaign.id, type, url, urlKey: urlKey(url), targetUrl, note, postedAt }, file, account };
 }

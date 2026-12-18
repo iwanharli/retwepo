@@ -62,6 +62,18 @@ export function clockValue(v) {
 	return /^\d{1,2}$/.test(v) ? Number(v) : `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
 }
 
+/** Nilai input datetime-local "YYYY-MM-DDTHH:mm" (WIB) → Date; kosong / tidak valid → null */
+export function parsePostedAt(raw) {
+	const m = /^(\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01]))T([01]\d|2[0-3]):[0-5]\d$/.exec(String(raw ?? ''));
+	if (!m) return null;
+	const d = new Date(`${raw}:00+07:00`);
+	// tanggal mustahil (mis. 31 Februari) bergeser bulan → tolak
+	return ymd(d) === m[1] ? d : null;
+}
+
+/** Dua waktu jatuh di menit yang sama (input datetime-local hanya sampai menit) */
+export const sameMinute = (a, b) => Math.floor(new Date(a).getTime() / 60000) === Math.floor(new Date(b).getTime() / 60000);
+
 /** Daftar YYYY-MM-DD dari `from` sampai `to` (inklusif) */
 export function dayList(from, to) {
 	const out = [];

@@ -1,6 +1,17 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseClock, clockValue } from './dates.js';
+import { parseClock, clockValue, parsePostedAt, sameMinute } from './dates.js';
+
+test('parsePostedAt: datetime-local WIB → Date, kosong/tidak valid → null', () => {
+	assert.equal(parsePostedAt('2026-08-17T12:01')?.toISOString(), '2026-08-17T05:01:00.000Z');
+	assert.equal(parsePostedAt('2026-01-01T00:30')?.toISOString(), '2025-12-31T17:30:00.000Z');
+	for (const v of [null, '', '2026-08-17', '2026-08-17T24:00', '2026-02-31T10:00', '2026-13-01T10:00', 'x']) assert.equal(parsePostedAt(v), null);
+});
+
+test('sameMinute: detik diabaikan', () => {
+	assert.equal(sameMinute('2026-08-17T05:01:14.532Z', '2026-08-17T05:01:00.000Z'), true);
+	assert.equal(sameMinute('2026-08-17T05:01:59Z', '2026-08-17T05:02:00Z'), false);
+});
 
 test('clockValue: jam bulat → angka, HH:MM → teks rapi, tidak valid → null', () => {
 	assert.equal(clockValue('8'), 8);

@@ -1,4 +1,5 @@
 <script>
+	import { pageScroller } from '#lib/scroller.js';
 	import { fade } from 'svelte/transition';
 	import { page } from '$app/state';
 	import { MediaQuery } from 'svelte/reactivity';
@@ -80,7 +81,7 @@
 	// scrollbar-gutter menjaga lebar halaman agar tidak bergeser saat scrollbar hilang
 	$effect(() => {
 		if (!open) return;
-		const s = document.documentElement.style;
+		const s = pageScroller().style;
 		const prev = [s.overflow, s.scrollbarGutter];
 		s.overflow = 'hidden';
 		s.scrollbarGutter = 'stable';

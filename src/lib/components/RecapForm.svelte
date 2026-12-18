@@ -276,7 +276,7 @@
 
 	<!-- Kolom kanan: screenshot + kirim -->
 	<div class="space-y-6 xl:col-span-2">
-		<section class="card p-0 xl:sticky xl:top-24">
+		<section class="card p-0 xl:sticky xl:top-0">
 			<div class="card-header">
 				<div class="card-title">3. Screenshot {#if type === 'reply'}<span class="font-normal text-rose-500">· wajib</span>{:else}<span class="font-normal text-slate-400">· opsional</span>{/if}</div>
 				{#if preview || shownExisting}

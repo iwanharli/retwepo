@@ -1,5 +1,6 @@
 <script>
 	import { page, navigating } from '$app/state';
+	import { beforeNavigate, afterNavigate } from '$app/navigation';
 	import PageSkeleton from './PageSkeleton.svelte';
 	import {
 		LayoutDashboard,
@@ -47,6 +48,19 @@
 			toggleCollapsed();
 		}
 	}
+
+	// SvelteKit hanya mengatur scroll jendela; area gulir di bawah topbar (layar lebar) diatur dengan aturan yang sama:
+	// halaman baru mulai dari atas, tombol kembali memulihkan posisi, link data-sveltekit-reset="false" tidak bergeser
+	let scroller = $state();
+	const positions = new Map();
+	beforeNavigate(({ from }) => from && scroller && positions.set(from.url.href, scroller.scrollTop));
+	afterNavigate(({ type, to, event, shallow }) => {
+		if (!scroller || shallow || type === 'enter') return;
+		if (type === 'popstate') scroller.scrollTop = positions.get(to?.url.href) ?? 0;
+		else if (!event?.target?.closest?.('[data-sveltekit-reset="false"]')) scroller.scrollTop = 0;
+		// supaya Spasi / Page Down langsung menggulir isi
+		if (document.activeElement === document.body) scroller.focus({ preventScroll: true });
+	});
 
 	const ICONS = {
 		dashboard: LayoutDashboard,
@@ -118,7 +132,8 @@
 
 <svelte:window onkeydown={onKeydown} />
 
-<div class="flex min-h-screen flex-col transition-[padding] duration-200 {collapsed ? 'lg:pl-[72px]' : 'lg:pl-64'}">
+<!-- layar lebar: hanya <main> yang bergulir, jadi scrollbar ada di bawah topbar dan ruangnya selalu tersedia (halaman tidak bergeser) -->
+<div class="flex min-h-screen flex-col lg:h-dvh lg:min-h-0 lg:overflow-hidden transition-[padding] duration-200 {collapsed ? 'lg:pl-[72px]' : 'lg:pl-64'}">
 	<!-- Sidebar -->
 	<aside
 		class="fixed inset-y-0 left-0 z-40 flex w-64 flex-col overflow-hidden [backface-visibility:hidden] isolate will-change-transform border-r border-white/5 bg-gradient-to-b from-[#0d1024] to-[#12132e] text-slate-300 transition-[transform,width] duration-200 lg:translate-x-0 {open
@@ -228,7 +243,7 @@
 		<button class="fixed inset-0 z-30 bg-slate-900/40 backdrop-blur-sm lg:hidden" aria-label="Tutup menu" onclick={() => (open = false)}></button>
 	{/if}
 
-	<main class="w-full px-4 py-6 lg:px-8 lg:py-8">
+	<main bind:this={scroller} id="scroller" tabindex="-1" class="relative w-full px-4 py-6 outline-none lg:min-h-0 lg:flex-1 lg:overflow-x-hidden lg:overflow-y-auto lg:px-8 lg:py-8 lg:[scrollbar-gutter:stable]">
 		{#if slow && !sameRoute}
 			<PageSkeleton route={targetRoute} />
 		{:else}
@@ -237,7 +252,7 @@
 	</main>
 	<!-- Header: di DOM setelah <main> agar judul dari PageHeader sudah terisi saat SSR; tampil di atas via order-first -->
 	<!-- tanpa backdrop-blur: efek kaca pada header sticky membuat sidebar (fixed) berkedip saat scroll di Chrome -->
-	<header class="sticky top-0 z-20 order-first flex h-16 items-center gap-3 border-b border-slate-200/70 bg-white/95 px-4 shadow-[0_1px_12px_-4px] shadow-slate-900/[0.06] lg:px-8">
+	<header class="sticky top-0 z-20 order-first flex h-16 shrink-0 items-center gap-3 border-b border-slate-200/70 bg-white/95 px-4 shadow-[0_1px_12px_-4px] shadow-slate-900/[0.06] lg:px-8">
 		<button class="btn btn-ghost btn-icon lg:hidden" onclick={() => (open = true)} aria-label="Buka menu"><Menu /></button>
 		<button
 			class="btn btn-ghost btn-icon -ml-2 hidden text-slate-500 lg:inline-flex"

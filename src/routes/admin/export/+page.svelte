@@ -405,7 +405,7 @@
 	</section>
 
 	<!-- ringkasan & tombol unduh, menempel di bawah layar -->
-	<div class="sticky bottom-4 z-20 rounded-2xl border border-slate-200 bg-white px-5 py-4 shadow-xl shadow-slate-900/10">
+	<div class="sticky bottom-4 z-20 rounded-2xl lg:-bottom-4 border border-slate-200 bg-white px-5 py-4 shadow-xl shadow-slate-900/10">
 		<div class="flex flex-wrap items-center justify-between gap-3">
 			<p class="min-w-0 text-sm text-slate-600">
 				<b class="text-slate-900">{T.label}</b> · <span class="font-medium">{format.toUpperCase()}</span> · <span class="text-violet-700">{campaignName ? `#${campaignName}` : 'Semua kampanye'}</span> · {rangeText}{platforms.length && type !== 'users' ? ` · ${platforms.map((k) => PLATFORMS[k].label).join(', ')}` : ''}

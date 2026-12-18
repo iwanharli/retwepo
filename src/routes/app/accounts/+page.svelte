@@ -150,7 +150,7 @@
 	</div>
 
 	<aside class="space-y-6">
-		<div class="card p-0 xl:sticky xl:top-24">
+		<div class="card p-0 xl:sticky xl:top-0">
 			<div class="card-header"><div class="card-title"><Plus /> Tambah akun</div></div>
 			<form
 				method="POST"

@@ -12,6 +12,7 @@
 	import TypeBadge from './TypeBadge.svelte';
 	import CampaignBadge from './CampaignBadge.svelte';
 	import { fmtNum, fmtDate } from '#lib/constants.js';
+	import { pageScroller } from '#lib/scroller.js';
 
 	/**
 	 * Daftar rekap dengan infinite scroll (grid/tabel).
@@ -63,7 +64,10 @@
 
 	$effect(() => {
 		if (!sentinel) return;
+		const root = pageScroller();
 		const io = new IntersectionObserver((entries) => entries[0].isIntersecting && !failed && loadMore(), {
+			// rootMargin hanya berlaku bila root = elemen yang benar-benar bergulir
+			root: root === document.documentElement ? null : root,
 			rootMargin: '600px'
 		});
 		io.observe(sentinel);

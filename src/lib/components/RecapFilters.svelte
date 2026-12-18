@@ -21,6 +21,8 @@
 	}
 	const HOURS = Array.from({ length: 24 }, (_, i) => i);
 	const pad = (h) => String(h).padStart(2, '0');
+	// jam bulat sebagai pilihan; nilai "HH:MM" (mis. dari halaman export) ditambahkan agar tetap terlihat & ikut terkirim
+	const hourOptions = (v, label) => [...(typeof v === 'string' ? [[v, label(v.replace(':', '.'))]] : []), ...HOURS.map((h) => [h, label(pad(h))])];
 	const chipCls = 'inline-flex h-7 items-center gap-1.5 rounded-full bg-brand-50 pr-2 text-xs font-medium text-brand-700 hover:bg-brand-100';
 </script>
 
@@ -46,8 +48,8 @@
 	<div>
 		<div class="mb-2 text-xs font-semibold tracking-wide text-slate-500 uppercase">Jam posting (WIB)</div>
 		<div class="grid grid-cols-2 gap-2">
-			<FilterSelect variant="select" name="hfrom" value={f.hfrom ?? ''} all="Dari 00.00" label="Jam posting dari (WIB)" options={HOURS.map((h) => [h, `Dari ${pad(h)}.00`])} />
-			<FilterSelect variant="select" name="hto" value={f.hto ?? ''} all="s/d 23.59" label="Sampai (WIB)" options={HOURS.map((h) => [h, `s/d ${pad(h)}.59`])} />
+			<FilterSelect variant="select" name="hfrom" value={f.hfrom ?? ''} all="Dari 00.00" label="Jam posting dari (WIB)" options={hourOptions(f.hfrom, (t) => `Dari ${t.length > 2 ? t : `${t}.00`}`)} />
+			<FilterSelect variant="select" name="hto" value={f.hto ?? ''} all="s/d 23.59" label="Sampai (WIB)" options={hourOptions(f.hto, (t) => `s/d ${t.length > 2 ? t : `${t}.59`}`)} />
 		</div>
 		<p class="mt-1.5 text-xs text-slate-500">Rentang dapat melewati tengah malam.</p>
 	</div>

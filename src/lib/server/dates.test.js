@@ -1,6 +1,14 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseClock } from './dates.js';
+import { parseClock, clockValue } from './dates.js';
+
+test('clockValue: jam bulat → angka, HH:MM → teks rapi, tidak valid → null', () => {
+	assert.equal(clockValue('8'), 8);
+	assert.equal(clockValue('08'), 8);
+	assert.equal(clockValue('8.30'), '08:30');
+	assert.equal(clockValue('17:59'), '17:59');
+	for (const v of [null, '', '24', '12:60', 'x']) assert.equal(clockValue(v), null);
+});
 
 test('parseClock: HH:MM dan jam bulat → menit', () => {
 	assert.equal(parseClock('08:30'), 510);

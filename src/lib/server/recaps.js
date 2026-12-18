@@ -1,7 +1,7 @@
 import { and, eq, gte, lt, ilike, or, asc, desc, count, isNotNull, isNull, inArray, sql } from 'drizzle-orm';
 import { db } from './db/index.js';
 import { recaps, recapEdits, socialAccounts, users, campaigns } from './db/schema.js';
-import { startOfDay, addDays, ymd, parseClock } from './dates.js';
+import { startOfDay, addDays, ymd, parseClock, clockValue } from './dates.js';
 import { parsePlatforms } from '#lib/constants.js';
 import { parseSort } from './sort.js';
 
@@ -28,8 +28,9 @@ export function recapFilters(url, { userId = null, defaultDays = null } = {}) {
 		platforms: parsePlatforms(p),
 		campaign: Number(p.get('campaign')) || null,
 		// jam posting WIB (UTC+7), inklusif: ?hfrom=8&hto=17 → 08.00–17.59; boleh melewati tengah malam (22 → 4)
-		hfrom: /^([01]?\d|2[0-3])$/.test(p.get('hfrom') ?? '') ? Number(p.get('hfrom')) : null,
-		hto: /^([01]?\d|2[0-3])$/.test(p.get('hto') ?? '') ? Number(p.get('hto')) : null,
+		// jam bulat → angka, "HH:MM" → teks (dari halaman export); sumber yang sama dengan kondisi WHERE di bawah
+		hfrom: clockValue(p.get('hfrom')),
+		hto: clockValue(p.get('hto')),
 		type: ['post', 'reply'].includes(p.get('type')) ? p.get('type') : null,
 		evidence: ['url', 'shot', 'dup'].includes(p.get('evidence')) ? p.get('evidence') : null,
 		from: useDefault ? addDays(ymd(), -(defaultDays - 1)) : DATE_RE.test(p.get('from') ?? '') ? p.get('from') : null,
@@ -46,8 +47,8 @@ export function recapFilters(url, { userId = null, defaultDays = null } = {}) {
 	if (f.platforms.length) where.push(inArray(socialAccounts.platform, f.platforms));
 	if (f.campaign) where.push(eq(recaps.campaignId, f.campaign));
 	// menit sejak 00.00 GMT+7; ?hfrom=08:30 atau jam bulat ?hfrom=8 (halaman Semua Rekap)
-	const mfrom = parseClock(p.get('hfrom'));
-	const mto = parseClock(p.get('hto'), true);
+	const mfrom = parseClock(f.hfrom?.toString());
+	const mto = parseClock(f.hto?.toString(), true);
 	if (mfrom !== null || mto !== null) {
 		const t = recaps.postedAt;
 		const min = sql`(extract(hour from ${t} AT TIME ZONE 'Asia/Jakarta') * 60 + extract(minute from ${t} AT TIME ZONE 'Asia/Jakarta'))`;

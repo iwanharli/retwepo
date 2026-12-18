@@ -52,6 +52,16 @@ export function parseClock(v, end = false) {
 	return Number(m[1]) * 60 + (m[2] !== undefined ? Number(m[2]) : end ? 59 : 0);
 }
 
+/**
+ * Nilai filter jam untuk form: jam bulat "8" → 8 (cocok dengan pilihan dropdown jam),
+ * "8.30"/"08:30" → "08:30"; tidak valid → null.
+ */
+export function clockValue(v) {
+	const m = parseClock(v);
+	if (m === null) return null;
+	return /^\d{1,2}$/.test(v) ? Number(v) : `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+}
+
 /** Daftar YYYY-MM-DD dari `from` sampai `to` (inklusif) */
 export function dayList(from, to) {
 	const out = [];

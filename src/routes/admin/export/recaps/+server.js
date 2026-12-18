@@ -23,8 +23,8 @@ export async function GET({ url }) {
 		return exportResponse(
 			url,
 			{ title: perCampaign ? 'Ringkasan rekap per kampanye' : 'Ringkasan rekap (pembayaran)', filename: `ringkasan-rekap${perCampaign ? '-per-kampanye' : ''}${range}.csv` },
-			[...(perCampaign ? ['Kampanye'] : []), 'Nickname', 'Email', 'E-wallet', 'Nomor e-wallet', 'Total rekap', 'Postingan', 'Panel', 'Akun dipakai', 'Hari aktif', 'Rekap pertama (WIB)', 'Rekap terakhir (WIB)'],
-			rows.map((r) => [...(perCampaign ? [`#${r.campaign}`] : []), r.nickname, r.email, r.ewalletProvider, r.ewalletNumber, r.total, r.posts, r.replies, r.accounts, r.activeDays, wib(r.firstAt), wib(r.lastAt)]),
+			[...(perCampaign ? ['Kampanye'] : []), 'Nickname', 'Email', 'E-wallet', 'Nomor e-wallet', 'Total rekap', 'Postingan', 'Panel', 'Duplikat', 'Total tanpa duplikat', 'Akun dipakai', 'Hari aktif', 'Rekap pertama (WIB)', 'Rekap terakhir (WIB)'],
+			rows.map((r) => [...(perCampaign ? [`#${r.campaign}`] : []), r.nickname, r.email, r.ewalletProvider, r.ewalletNumber, r.total, r.posts, r.replies, r.duplicates, r.total - r.duplicates, r.accounts, r.activeDays, wib(r.firstAt), wib(r.lastAt)]),
 			sep
 		);
 	}
@@ -45,6 +45,7 @@ export async function GET({ url }) {
 		username: [['Username'], (r) => [r.username]],
 		type: [['Tipe'], (r) => [r.type === 'post' ? 'Postingan' : 'Panel']],
 		url: [['URL'], (r) => [r.url]],
+		dup: [['Duplikat'], (r) => [r.isDup ? 'Ya' : '']],
 		target_url: [['URL dibalas'], (r) => [r.targetUrl]],
 		screenshot: [['Screenshot'], (r) => [r.screenshotPath ? `${url.origin}/uploads/${r.screenshotPath}` : '']],
 		note: [['Catatan'], (r) => [r.note]],

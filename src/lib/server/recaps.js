@@ -78,6 +78,10 @@ export function recapFilters(url, { userId = null, defaultDays = null } = {}) {
 	return { f, where: where.length ? and(...where) : undefined };
 }
 
+// URL yang sama sudah direkap LEBIH DULU (rekap aktif mana pun): rekap pertama tidak dianggap duplikat
+const dupEarlier = sql`EXISTS (SELECT 1 FROM active_recaps d WHERE d.url_key = ${recaps.urlKey}
+	AND (d.created_at, d.id) < (${recaps.createdAt}, ${recaps.id}))`;
+
 const columns = {
 	id: recaps.id,
 	type: recaps.type,
@@ -92,6 +96,7 @@ const columns = {
 	deleteReason: recaps.deleteReason,
 	// jumlah rekap aktif lain dengan URL yang sama
 	dupCount: sql`(SELECT count(*)::int FROM active_recaps d WHERE d.url_key = ${recaps.urlKey} AND d.id <> ${recaps.id})`,
+	isDup: sql`${dupEarlier}`.mapWith(Boolean),
 	campaignId: recaps.campaignId,
 	campaign: campaigns.name,
 	platform: socialAccounts.platform,
@@ -162,6 +167,7 @@ export function recapSummaryByUser(where, { perCampaign = false } = {}) {
 		total: sql`count(*)::int`,
 		posts: sql`count(*) FILTER (WHERE ${recaps.type} = 'post')::int`,
 		replies: sql`count(*) FILTER (WHERE ${recaps.type} = 'reply')::int`,
+		duplicates: sql`count(*) FILTER (WHERE ${dupEarlier})::int`,
 		accounts: sql`count(DISTINCT ${recaps.socialAccountId})::int`,
 		activeDays: sql`count(DISTINCT (${recaps.postedAt} AT TIME ZONE 'Asia/Jakarta')::date)::int`,
 		firstAt: sql`min(${recaps.postedAt})`,

@@ -76,6 +76,7 @@ export const EXPORT_COLUMNS = [
 	{ key: 'username', label: 'Username sosmed', default: true },
 	{ key: 'type', label: 'Tipe (postingan/panel)', default: true },
 	{ key: 'url', label: 'URL', default: true },
+	{ key: 'dup', label: 'Duplikat (URL sudah direkap lebih dulu)', default: false },
 	{ key: 'target_url', label: 'URL yang dibalas', default: false },
 	{ key: 'screenshot', label: 'Link screenshot', default: true },
 	{ key: 'note', label: 'Catatan', default: false },

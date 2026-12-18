@@ -23,8 +23,8 @@
 	const items = $derived([
 		[Eye, 'Views', e.views],
 		[Heart, 'Likes', e.likes],
-		...(['youtube', 'instagram'].includes(r.platform) ? [] : [[Repeat2, r.platform === 'tiktok' ? 'Share' : 'Repost', e.reposts]]),
-		[MessageCircle, ['youtube', 'instagram', 'tiktok'].includes(r.platform) ? 'Komentar' : 'Balasan', e.replies]
+		...(['youtube', 'instagram'].includes(r.platform) ? [] : [[Repeat2, ['tiktok', 'facebook'].includes(r.platform) ? 'Share' : 'Repost', e.reposts]]),
+		[MessageCircle, ['youtube', 'instagram', 'tiktok', 'facebook'].includes(r.platform) ? 'Komentar' : 'Balasan', e.replies]
 	]);
 
 	// grafik views (atau likes bila views tidak tersedia)

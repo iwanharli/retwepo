@@ -11,7 +11,7 @@ export const STOP_AFTER_DAYS = 30;
  * { kind: 'x' | 'youtube', id } · { kind: 'page', url } = halaman publik/embed resmi yang dibaca · { kind: 'share' } = link share, urai dulu
  */
 export function engagementTarget(platform, url) {
-	if (['instagram', 'threads', 'tiktok'].includes(platform)) {
+	if (['instagram', 'threads', 'tiktok', 'facebook'].includes(platform)) {
 		if (isShareLink(url)) return { kind: 'share' };
 		let m;
 		if (platform === 'tiktok') {
@@ -20,6 +20,12 @@ export function engagementTarget(platform, url) {
 			return m ? { kind: 'page', url: `https://www.tiktok.com/@i/video/${m[1]}` } : null;
 		}
 		const e = embedFor(platform, url);
+		if (platform === 'facebook') {
+			if (!e) return null; // profil, halaman, atau grup: bukan postingan
+			// halaman /reel/ memuat reel lain yang disarankan; /watch/ memuat angka video itu sendiri
+			m = /facebook\.com\/(?:reel\/|watch\/?\?(?:.*&)?v=|[^/]+\/videos\/(?:[^/?#]+\/)?)(\d+)/i.exec(url);
+			return { kind: 'page', url: m ? `https://www.facebook.com/watch/?v=${m[1]}` : url };
+		}
 		// post: halaman postingan, sumber angka yang tidak ada di embed (lihat extraStats)
 		return e ? { kind: 'page', url: e.src, post: e.src.replace(/embed\/(captioned\/)?$|\/embed$/, '') } : null;
 	}
@@ -132,4 +138,39 @@ export function mergeStats(res, extra) {
 	const stats = { views: null, likes: null, reposts: null, replies: null, ...res.stats };
 	for (const k in extra) stats[k] ??= extra[k];
 	return { state: 'ok', stats };
+}
+
+/**
+ * Facebook: JSON di halaman postingan / video publik. Halaman juga memuat angka komentar & video lain, jadi yang dipakai hanya
+ * ringkasan reaksi postingan atau feedback video utama; bila kandidatnya lebih dari satu → error, tidak ditebak.
+ */
+export function facebookPage(html) {
+	const found = new Map();
+	const walk = (o, key) => {
+		if (!o || typeof o !== 'object') return;
+		const post = key === 'comet_ufi_summary_and_actions_renderer' ? o.feedback : null;
+		const video = key === 'data' && o.feedback?.video_view_count_renderer ? o.feedback : null;
+		const f = post ?? video;
+		if (f?.reaction_count) {
+			const num = (v) => int(v && typeof v === 'object' ? (v.count ?? v.total_count) : v);
+			const old = found.get(f.id) ?? {};
+			const now = {
+				// play_count = angka views yang ditampilkan Facebook
+				views: num(f.video_view_count_renderer?.feedback?.play_count) ?? num(f.video_view_count_renderer?.feedback?.video_view_count),
+				likes: num(f.reaction_count),
+				reposts: num(f.share_count),
+				replies: num(f.total_comment_count) ?? num(f.comment_rendering_instance?.comments)
+			};
+			for (const k in now) now[k] ??= old[k] ?? null;
+			found.set(f.id, now);
+		}
+		for (const k in o) walk(o[k], k);
+	};
+	for (const m of html.matchAll(/<script type="application\/json"[^>]*>([\s\S]*?)<\/script>/g)) {
+		try {
+			walk(JSON.parse(m[1]), '');
+		} catch {}
+	}
+	if (found.size === 1) return { state: 'ok', stats: [...found.values()][0] };
+	return { state: !found.size && /isn't available|content isn&#039;t available/i.test(html) ? 'blocked' : 'error' };
 }

@@ -6,6 +6,6 @@ import { hit } from '#lib/server/ratelimit.js';
 export async function POST({ params, locals }) {
 	if (!hit(`engagement:${locals.user.id}`, 30, 60_000).ok) error(429, 'Terlalu sering, coba lagi sebentar');
 	const res = await refreshEngagement(Number(params.id) || 0);
-	if (!res) error(400, 'Engagement rekap ini tidak bisa diambil (perlu URL postingan; Facebook tidak didukung)');
+	if (!res) error(400, 'Engagement rekap ini tidak bisa diambil (perlu URL postingan)');
 	return json(res);
 }

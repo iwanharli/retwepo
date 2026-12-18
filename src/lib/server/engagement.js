@@ -1,16 +1,16 @@
 // Pengambilan engagement berkala: X lewat fxtwitter, YouTube lewat Data API v3, Instagram & Threads lewat embed resmi,
-// TikTok lewat halaman video publik (semuanya tanpa login). Jadwal & pembaca halaman: engagement-core.js.
+// TikTok & Facebook lewat halaman postingan publik (semuanya tanpa login). Jadwal & pembaca halaman: engagement-core.js.
 import { sql } from 'drizzle-orm';
 import { YOUTUBE_API_KEY } from '$app/env/private';
 import { db } from './db/index.js';
 import { recapMetrics } from './recaps.js';
 import { tweet, resolveShare } from './media-preview.js';
 import { ENGAGEMENT_PLATFORMS } from '#lib/constants.js';
-import { engagementTarget, nextFetchAt, xStats, youtubeStats, tiktokPage, instagramPage, threadsPage, extraStats, mergeStats, STOP_AFTER_DAYS } from './engagement-core.js';
+import { engagementTarget, nextFetchAt, xStats, youtubeStats, tiktokPage, instagramPage, threadsPage, facebookPage, extraStats, mergeStats, STOP_AFTER_DAYS } from './engagement-core.js';
 
 const BATCH = 300; // rekap X / YouTube per putaran job
 const PAGE_BATCH = 150; // rekap per platform yang dibaca dari halaman publik
-const PAGE_READERS = { tiktok: tiktokPage, instagram: instagramPage, threads: threadsPage };
+const PAGE_READERS = { tiktok: tiktokPage, instagram: instagramPage, threads: threadsPage, facebook: facebookPage };
 const MAX_ERRORS = 5; // gagal beruntun → platform sedang membatasi, hentikan sampai putaran berikutnya
 const LOCK = 7313001; // pg advisory lock: satu putaran sekaligus walau ada beberapa proses
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -67,7 +67,7 @@ async function fetchPage(r) {
 		if (t?.kind === 'page') r.postUrl = s.url;
 	}
 	if (t?.kind !== 'page') return { state: 'notfound' };
-	const open = (url) => fetch(url, { headers: { 'user-agent': 'retwepo-link-preview', 'accept-language': 'en-US,en' }, signal: AbortSignal.timeout(15000) });
+	const open = (url) => fetch(url, { headers: { 'user-agent': 'retwepo-link-preview', accept: 'text/html', 'accept-language': 'en-US,en' }, signal: AbortSignal.timeout(15000) });
 	let out;
 	try {
 		const res = await open(t.url);

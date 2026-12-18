@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { engagementTarget, nextFetchAt, xStats, youtubeStats, parseCount, tiktokPage, instagramPage, threadsPage, extraStats, mergeStats } from './engagement-core.js';
+import { engagementTarget, nextFetchAt, xStats, youtubeStats, parseCount, tiktokPage, instagramPage, threadsPage, facebookPage, extraStats, mergeStats } from './engagement-core.js';
 
 const H = 3600000;
 
@@ -8,7 +8,10 @@ test('engagementTarget: sumber per platform', () => {
 	assert.deepEqual(engagementTarget('twitter', 'https://x.com/a/status/123?s=20'), { kind: 'x', id: '123' });
 	assert.deepEqual(engagementTarget('youtube', 'https://youtu.be/dQw4w9WgXcQ'), { kind: 'youtube', id: 'dQw4w9WgXcQ' });
 	assert.equal(engagementTarget('twitter', 'https://x.com/a'), null);
-	assert.equal(engagementTarget('facebook', 'https://facebook.com/a/posts/1'), null);
+	assert.equal(engagementTarget('facebook', 'https://www.facebook.com/profile.php?id=1'), null);
+	assert.equal(engagementTarget('facebook', 'https://www.facebook.com/a/posts/123').url, 'https://www.facebook.com/a/posts/123');
+	assert.equal(engagementTarget('facebook', 'https://www.facebook.com/a/videos/judul/456/').url, 'https://www.facebook.com/watch/?v=456');
+	assert.equal(engagementTarget('facebook', 'https://www.facebook.com/reel/456?x=1').url, 'https://www.facebook.com/watch/?v=456');
 	assert.equal(engagementTarget('instagram', 'https://www.instagram.com/reel/abc/?x=1').url, 'https://www.instagram.com/reel/abc/embed/captioned/');
 	assert.equal(engagementTarget('threads', 'https://www.threads.com/@a.b/post/Dh_1?xmt=z').url, 'https://www.threads.com/@a.b/post/Dh_1/embed');
 	assert.equal(engagementTarget('tiktok', 'https://www.tiktok.com/@a/photo/772').url, 'https://www.tiktok.com/@i/video/772');
@@ -81,4 +84,15 @@ test('extraStats & mergeStats: melengkapi angka kosong tanpa menimpa', () => {
 	assert.deepEqual(mergeStats({ state: 'ok', stats: { views: null, likes: 7, reposts: null, replies: null } }, og).stats, { views: null, likes: 7, reposts: null, replies: 5 });
 	assert.equal(mergeStats({ state: 'blocked' }, og).state, 'ok');
 	assert.equal(mergeStats({ state: 'blocked' }, {}).state, 'blocked');
+});
+
+test('facebookPage: angka postingan/video utama saja; ambigu = error', () => {
+	const page = (...o) => o.map((x) => `<script type="application/json" data-sjs>${JSON.stringify(x)}</script>`).join('');
+	const post = (id, n) => ({ story: { comet_ufi_summary_and_actions_renderer: { feedback: { id, reaction_count: { count: n }, share_count: { count: 7 }, comment_rendering_instance: { comments: { total_count: 56 } }, top_reactions: { edges: [{ reaction_count: 1 }] } } } } });
+	const comment = { node: { feedback: { id: 'k', reaction_count: { count: 99 } } } };
+	assert.deepEqual(facebookPage(page(post('a', 57), comment)), { state: 'ok', stats: { views: null, likes: 57, reposts: 7, replies: 56 } });
+	const video = { result: { data: { feedback: { id: 'v', reaction_count: { count: 534 }, total_comment_count: 270, video_view_count_renderer: { feedback: { video_view_count: 13068, play_count: 17883 } } } } } };
+	assert.deepEqual(facebookPage(page(video)).stats, { views: 17883, likes: 534, reposts: null, replies: 270 });
+	assert.equal(facebookPage(page(post('a', 1), post('b', 2))).state, 'error');
+	assert.equal(facebookPage('<html>login</html>').state, 'error');
 });

@@ -502,7 +502,7 @@
 	<div class="grid grid-cols-2 gap-4 lg:grid-cols-4">
 		<Stat label="Views" desc="Total tayangan postingan" value={k.views} hint={avg(k.views, k.views_n)} icon={Eye} tone="brand" />
 		<Stat label="Likes" desc="Total suka" value={k.likes} hint={avg(k.likes, k.likes_n)} icon={Heart} tone="rose" />
-		<Stat label="Repost & share" desc="Repost (X, Threads) & share (TikTok)" value={k.reposts} hint={avg(k.reposts, k.reposts_n)} icon={Repeat2} tone="emerald" />
+		<Stat label="Repost & share" desc="Repost (X, Threads) & share (TikTok, Facebook)" value={k.reposts} hint={avg(k.reposts, k.reposts_n)} icon={Repeat2} tone="emerald" />
 		<Stat label="Balasan & komentar" desc="Reply (X, Threads) & komentar" value={k.eng_replies} hint={avg(k.eng_replies, k.replies_n)} icon={MessageCircle} tone="amber" />
 	</div>
 	<div class="mt-4 grid gap-4 xl:grid-cols-2">

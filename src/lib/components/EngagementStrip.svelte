@@ -7,8 +7,8 @@
 		[
 			[Eye, r.views, 'views'],
 			[Heart, r.likes, 'likes'],
-			[Repeat2, r.reposts, r.platform === 'tiktok' ? 'share' : 'repost'],
-			[MessageCircle, r.replies, ['youtube', 'instagram', 'tiktok'].includes(r.platform) ? 'komentar' : 'balasan']
+			[Repeat2, r.reposts, ['tiktok', 'facebook'].includes(r.platform) ? 'share' : 'repost'],
+			[MessageCircle, r.replies, ['youtube', 'instagram', 'tiktok', 'facebook'].includes(r.platform) ? 'komentar' : 'balasan']
 		].filter(([, v]) => v !== null && v !== undefined)
 	);
 </script>

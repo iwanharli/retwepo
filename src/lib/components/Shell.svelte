@@ -23,7 +23,7 @@
 		Send,
 		FileSpreadsheet
 	} from '@lucide/svelte';
-	import { untrack } from 'svelte';
+	import { untrack, setContext } from 'svelte';
 	import { Tooltip } from 'bits-ui';
 	import UserMenu from './UserMenu.svelte';
 	import NotificationBell from './NotificationBell.svelte';
@@ -86,11 +86,19 @@
 			.filter((i) => i.href && (page.url.pathname === i.href || page.url.pathname.startsWith(i.href + '/')))
 			.sort((a, b) => b.href.length - a.href.length)[0]
 	);
+	const CurIcon = $derived(ICONS[current?.icon] ?? null);
+	// baris kedua topbar bila halaman tidak punya deskripsi: nama seksi menu
+	const section = $derived(nav.slice(0, nav.indexOf(current)).findLast((i) => i.section)?.section ?? (user.role === 'admin' ? 'Admin' : 'Retwepo'));
+	// diisi PageHeader halaman aktif (judul, deskripsi, ikon, tag, tombol aksi)
+	const topbar = $state({ route: null });
+	setContext('topbar', topbar);
+	const top = $derived(topbar.route === page.route.id ? topbar : {});
+	const TopIcon = $derived(top.icon ?? CurIcon);
 </script>
 
 <svelte:window onkeydown={onKeydown} />
 
-<div class="min-h-screen transition-[padding] duration-200 {collapsed ? 'lg:pl-[72px]' : 'lg:pl-64'}">
+<div class="flex min-h-screen flex-col transition-[padding] duration-200 {collapsed ? 'lg:pl-[72px]' : 'lg:pl-64'}">
 	<!-- Sidebar -->
 	<aside
 		class="fixed inset-y-0 left-0 z-40 flex w-64 flex-col overflow-hidden [backface-visibility:hidden] isolate will-change-transform bg-gradient-to-b from-slate-950 via-[#12143a] to-[#1e1550] text-slate-300 transition-[transform,width] duration-200 lg:translate-x-0 {open
@@ -214,9 +222,16 @@
 		<button class="fixed inset-0 z-30 bg-slate-900/40 backdrop-blur-sm lg:hidden" aria-label="Tutup menu" onclick={() => (open = false)}></button>
 	{/if}
 
-	<!-- Header -->
+	<main class="w-full px-4 py-6 lg:px-8 lg:py-8">
+		{#if slow && !sameRoute}
+			<PageSkeleton route={targetRoute} />
+		{:else}
+			<div class="transition-opacity duration-200 {slow && sameRoute ? 'pointer-events-none opacity-50' : ''}">{@render children()}</div>
+		{/if}
+	</main>
+	<!-- Header: di DOM setelah <main> agar judul dari PageHeader sudah terisi saat SSR; tampil di atas via order-first -->
 	<!-- tanpa backdrop-blur: efek kaca pada header sticky membuat sidebar (fixed) berkedip saat scroll di Chrome -->
-	<header class="sticky top-0 z-20 flex h-16 items-center gap-3 border-b border-slate-200/70 bg-white/95 px-4 lg:px-8">
+	<header class="sticky top-0 z-20 order-first flex h-16 items-center gap-3 border-b border-slate-200/70 bg-white/95 px-4 shadow-[0_1px_12px_-4px] shadow-slate-900/[0.06] lg:px-8">
 		<button class="btn btn-ghost btn-icon lg:hidden" onclick={() => (open = true)} aria-label="Buka menu"><Menu /></button>
 		<button
 			class="btn btn-ghost btn-icon -ml-2 hidden text-slate-500 lg:inline-flex"
@@ -226,12 +241,23 @@
 		>
 			{#if collapsed}<PanelLeftOpen />{:else}<PanelLeftClose />{/if}
 		</button>
-		<div class="min-w-0 text-sm">
-			<span class="text-slate-400">{user.role === 'admin' ? 'Admin' : 'Retwepo'}</span>
-			<span class="mx-1.5 text-slate-300">/</span>
-			<span class="font-medium text-slate-900">{current?.label ?? ''}</span>
+		<span class="hidden h-6 w-px bg-slate-200 lg:block"></span>
+		<div class="flex min-w-0 items-center gap-3">
+			{#if TopIcon}
+				<span class="hidden size-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-brand-500 to-violet-500 text-white shadow-md shadow-brand-500/30 ring-1 ring-white/20 sm:flex">
+					<TopIcon class="size-[18px]" />
+				</span>
+			{/if}
+			<div class="min-w-0 leading-tight">
+				<div class="flex min-w-0 items-center gap-2">
+					<svelte:element this={top.title ? 'h1' : 'div'} class="truncate text-[15px] font-semibold tracking-tight text-slate-900 sm:text-base">{top.title || current?.label || ''}</svelte:element>
+					{#if top.tag}<span class="truncate rounded-full bg-violet-50 px-2 py-0.5 text-xs font-semibold text-violet-700 ring-1 ring-violet-200">#{top.tag}</span>{/if}
+				</div>
+				<p class="mt-0.5 truncate text-xs {top.description ? 'text-slate-500' : 'font-medium tracking-wide text-slate-400 uppercase'}" title={top.description || null}>{top.description || section}</p>
+			</div>
 		</div>
-		<div class="ml-auto flex items-center gap-1.5">
+		{#if top.actions}<div class="ml-auto hidden shrink-0 items-center gap-2 md:flex">{@render top.actions()}</div>{/if}
+		<div class="{top.actions ? 'md:ml-0' : ''} ml-auto flex shrink-0 items-center gap-1.5">
 			{#if inbox}<NotificationBell {inbox} />{/if}
 			<UserMenu {user} />
 		</div>
@@ -242,11 +268,4 @@
 		<div class="fixed inset-x-0 top-0 z-[60] h-0.5 origin-left bg-gradient-to-r from-brand-500 via-violet-500 to-fuchsia-500" style="animation: nav-progress 8s cubic-bezier(0.1, 0.7, 0.2, 1) forwards"></div>
 	{/if}
 
-	<main class="w-full px-4 py-6 lg:px-8 lg:py-8">
-		{#if slow && !sameRoute}
-			<PageSkeleton route={targetRoute} />
-		{:else}
-			<div class="transition-opacity duration-200 {slow && sameRoute ? 'pointer-events-none opacity-50' : ''}">{@render children()}</div>
-		{/if}
-	</main>
 </div>

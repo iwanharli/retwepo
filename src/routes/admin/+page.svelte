@@ -1,5 +1,6 @@
 <script>
 	import Stat from '#lib/components/Stat.svelte';
+	import PageHeader from '#lib/components/PageHeader.svelte';
 	import Chart from '#lib/components/Chart.svelte';
 	import RangeFilter from '#lib/components/RangeFilter.svelte';
 	import PlatformIcon from '#lib/components/PlatformIcon.svelte';
@@ -295,13 +296,8 @@
 
 <svelte:head><title>Statistik · Admin Retwepo</title></svelte:head>
 
-<div class="mb-6">
-	<div>
-		<h1 class="text-2xl font-bold">Statistik</h1>
-		<p class="text-sm text-slate-500">{fmtDate(data.range.from)} – {fmtDate(data.range.to)} · {data.range.days} hari{#if data.campaign} · <b class="text-violet-700">#{data.campaigns.find((c) => c.id === data.campaign)?.name}</b>{/if}</p>
-	</div>
-</div>
-<RangeFilter from={data.range.from} to={data.range.to} platforms={data.platforms} campaign={data.campaign} campaigns={data.campaigns} />
+<PageHeader title="Statistik" description="{fmtDate(data.range.from)} – {fmtDate(data.range.to)} · {data.range.days} hari" tag={data.campaigns.find((c) => c.id === data.campaign)?.name} />
+<RangeFilter from={data.range.from} to={data.range.to} platforms={data.platforms} campaign={data.campaign} campaigns={data.campaigns} inline />
 
 {#snippet head(Icon, title, sub = '', link = null, tone = 'bg-brand-50 text-brand-600')}
 	<div class="card-header">

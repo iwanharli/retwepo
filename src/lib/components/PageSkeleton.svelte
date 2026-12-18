@@ -26,13 +26,6 @@
 </script>
 
 {#snippet header(tabs = 0, action = true)}
-	<div class="mb-6 flex flex-wrap items-end justify-between gap-4">
-		<div class="flex items-center gap-3">
-			<div class="sk size-11 rounded-xl"></div>
-			<div class="space-y-2"><div class="sk h-6 w-48"></div><div class="sk h-3.5 w-72 max-w-[60vw]"></div></div>
-		</div>
-		{#if action}<div class="sk h-9 w-32"></div>{/if}
-	</div>
 	{#if tabs}<div class="mb-4 flex gap-1.5">{#each n(tabs) as _}<div class="sk h-9 w-28 rounded-full"></div>{/each}</div>{/if}
 {/snippet}
 {#snippet filterBar(search = true)}

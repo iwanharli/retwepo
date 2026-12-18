@@ -8,7 +8,7 @@
 	 * value: 'YYYY-MM-DD' (atau 'YYYY-MM-DDTHH:mm' bila `time`) — sama dengan input date / datetime-local bawaan
 	 * active: sorot bingkai (mis. rentang custom sedang dipakai)
 	 */
-	let { name, value = $bindable(''), time = false, id = undefined, required = false, active = false, label = undefined } = $props();
+	let { name, value = $bindable(''), time = false, id = undefined, required = false, active = false, label = undefined, onchange = null } = $props();
 
 	const parse = (v) => {
 		try {
@@ -30,7 +30,7 @@
 </script>
 
 <input class="sr-only" tabindex="-1" aria-hidden="true" {name} {value} {required} oninvalid={(e) => (e.preventDefault(), (invalid = true))} />
-<DatePicker.Root bind:value={date} onValueChange={(d) => (value = str(d))} locale="id-ID" granularity={time ? 'minute' : 'day'} hourCycle={24} weekdayFormat="short" fixedWeeks>
+<DatePicker.Root bind:value={date} onValueChange={(d) => ((value = str(d)), onchange?.(value))} locale="id-ID" granularity={time ? 'minute' : 'day'} hourCycle={24} weekdayFormat="short" fixedWeeks>
 	<DatePicker.Input
 		{id}
 		aria-label={label}

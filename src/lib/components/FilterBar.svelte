@@ -17,9 +17,10 @@
 	 * children:  dropdown filter (FilterSelect) — tampil di drawer
 	 * inline:    snippet filter yang tampil langsung di halaman (menerima fungsi submit); kuncinya di `inlineKeys`
 	 * quickDates: tombol periode cepat (Hari ini, 7 hari, …) langsung di halaman; rentang custom tetap di drawer
+	 * drawer:    false = tanpa drawer: rentang custom diisi langsung di halaman (dua isian tanggal), filter lain lewat `inline`
 	 * Parameter lain di URL (tab, status, view, sort, …) otomatis ikut terbawa.
 	 */
-	let { dates = null, search = null, managed = [], uncounted = [], chips = null, children = null, dateChildren = null, inline = null, inlineKeys = [], quickDates = false } = $props();
+	let { dates = null, search = null, managed = [], uncounted = [], chips = null, children = null, dateChildren = null, inline = null, inlineKeys = [], quickDates = false, drawer = true } = $props();
 	let formEl = $state();
 	// terapkan filter langsung (dipakai filter di halaman & tombol periode cepat)
 	async function submit() {
@@ -36,7 +37,7 @@
 	const own = $derived([...managed, ...(search ? [searchName] : []), ...(dates ? ['from', 'to'] : []), 'page']);
 	// parameter lain yang ikut terbawa (status kosong tetap dibawa: artinya "Semua")
 	const kept = $derived([...page.url.searchParams].filter(([k, v]) => !own.includes(k) && (v !== '' || k === 'status')));
-	const hasDrawer = $derived(Boolean(dates || children || chips));
+	const hasDrawer = $derived(drawer && Boolean(dates || children || chips));
 
 	// ---- filter aktif → chip
 	const params = $derived(page.url.searchParams);
@@ -200,8 +201,18 @@
 				{#each PRESETS as [lbl, n]}
 					<button type="button" onclick={() => { setPreset(n); submit(); }} class="shrink-0 rounded-lg px-3 py-1.5 text-sm font-medium whitespace-nowrap transition {activePreset === n ? 'bg-brand-600 text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100'}">{lbl}</button>
 				{/each}
-				<button type="button" onclick={() => (open = true)} title="Pilih rentang tanggal" class="inline-flex shrink-0 items-center gap-1.5 rounded-lg whitespace-nowrap px-3 py-1.5 text-sm font-medium transition {activePreset === null ? 'bg-brand-600 text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100'}"><CalendarDays class="size-4" />{activePreset === null ? periodLabel : 'Tanggal…'}</button>
+				{#if hasDrawer}
+					<button type="button" onclick={() => (open = true)} title="Pilih rentang tanggal" class="inline-flex shrink-0 items-center gap-1.5 rounded-lg whitespace-nowrap px-3 py-1.5 text-sm font-medium transition {activePreset === null ? 'bg-brand-600 text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100'}"><CalendarDays class="size-4" />{activePreset === null ? periodLabel : 'Tanggal…'}</button>
+				{/if}
 			</div>
+			{#if !hasDrawer}
+				<!-- tanpa drawer: rentang custom langsung di sini; tanggal lengkap = langsung diterapkan -->
+				<div class="flex items-center gap-2 max-sm:order-last max-sm:w-full">
+					<div class="w-40 max-sm:flex-1"><DateInput name="from" label="Dari tanggal" bind:value={fromV} active={activePreset === null} onchange={(v) => v && submit()} /></div>
+					<span class="text-slate-400">–</span>
+					<div class="w-40 max-sm:flex-1"><DateInput name="to" label="Sampai tanggal" bind:value={toV} active={activePreset === null} onchange={(v) => v && submit()} /></div>
+				</div>
+			{/if}
 		{/if}
 		{#if hasDrawer}
 			<!-- angka di tombol: hanya filter yang ada di drawer -->

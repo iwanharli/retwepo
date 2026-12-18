@@ -229,6 +229,8 @@ export const recapEngagement = pgTable(
 		state: varchar('state', { length: 12 }).notNull(),
 		// alasan tidak bisa dibaca (kunci GONE_REASONS); null = tidak diketahui
 		reason: varchar('reason', { length: 12 }),
+		// teks caption postingan untuk halaman Analisis; null = belum terbaca, '' = memang kosong
+		caption: text('caption'),
 		views: integer('views'),
 		likes: integer('likes'),
 		reposts: integer('reposts'),

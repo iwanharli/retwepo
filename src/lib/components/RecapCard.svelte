@@ -92,7 +92,7 @@
 
 	{#if r.deletedAt || r.dupCount || r.engState || r.issues}
 		<div class="space-y-2 px-4 pt-3">
-			{#if r.issues}<IssueBadges issues={r.issues} repeatOf={r.repeatOf} />{/if}
+			{#if r.issues}<IssueBadges issues={r.issues} repeatOf={r.repeatOf} weakCaption={r.weakCaption} />{/if}
 			{#if r.engState}<EngagementStrip {r} />{/if}
 			{#if r.dupCount}<div><DuplicateBadge count={r.dupCount} /></div>{/if}
 			{#if r.deletedAt}<DeletedNotice {r} compact />{/if}

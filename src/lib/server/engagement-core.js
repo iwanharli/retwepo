@@ -60,6 +60,20 @@ const int = (v) => {
 	return typeof n === 'number' && Number.isFinite(n) && n >= 0 ? Math.min(Math.round(n), 2147483647) : null;
 };
 
+/** Caption siap simpan: tanpa karakter nol (ditolak Postgres), dibatasi panjangnya. null = tidak terbaca, '' = memang kosong */
+export const cleanCaption = (t) => (typeof t === 'string' ? t.replaceAll('\0', '').trim().slice(0, 5000) : null);
+
+const ENTITIES = { amp: '&', quot: '"', lt: '<', gt: '>', nbsp: ' ' };
+/** Potongan HTML → teks biasa */
+const htmlText = (h) =>
+	h
+		.replace(/<br\s*\/?>/gi, '\n')
+		.replace(/<[^>]+>/g, '')
+		.replace(/&(?:#x([\da-f]{1,6})|#(\d{1,7})|(amp|quot|lt|gt|nbsp));/gi, (all, hex, dec, name) => {
+			const n = hex ? parseInt(hex, 16) : Number(dec);
+			return name ? ENTITIES[name.toLowerCase()] : n <= 0x10ffff ? String.fromCodePoint(n) : all;
+		});
+
 /** Statistik dari pratinjau fxtwitter (fromFxTwitter().stats) */
 export const xStats = (s) => ({ views: int(s?.views), likes: int(s?.likes), reposts: int(s?.retweets), replies: int(s?.replies) });
 
@@ -73,12 +87,14 @@ export function xGoneReason(status, body) {
 	return status === 404 ? 'deleted' : null;
 }
 
-/** Respons YouTube Data API videos.list (part=statistics) → Map id → statistik. Video yang tidak ada/privat tidak ikut. */
-export function youtubeStats(body) {
+/** Respons YouTube Data API videos.list (part=statistics,snippet) → Map id → { stats, caption }. Video yang tidak ada/privat tidak ikut. */
+export function youtubeVideos(body) {
 	const out = new Map();
 	for (const v of body?.items ?? []) {
 		const s = v?.statistics;
-		if (typeof v?.id === 'string' && s) out.set(v.id, { views: int(s.viewCount), likes: int(s.likeCount), reposts: null, replies: int(s.commentCount) });
+		if (typeof v?.id !== 'string' || !s) continue;
+		const caption = v.snippet ? cleanCaption(`${v.snippet.title ?? ''}\n${v.snippet.description ?? ''}`) : null;
+		out.set(v.id, { stats: { views: int(s.viewCount), likes: int(s.likeCount), reposts: null, replies: int(s.commentCount) }, caption });
 	}
 	return out;
 }
@@ -90,7 +106,7 @@ export function parseCount(text) {
 	return int(m[2] ? Number(m[1].replace(/,/g, '')) * { K: 1e3, M: 1e6, B: 1e9 }[m[2].toUpperCase()] : Number(m[1].replace(/[.,]/g, '')));
 }
 
-// Pembaca halaman publik → { state, stats? }. Halaman yang tidak dikenali = error (bukan notfound),
+// Pembaca halaman publik → { state, stats?, caption? }. Halaman yang tidak dikenali = error (bukan notfound),
 // supaya perubahan tampilan atau pembatasan platform tidak menandai postingan sebagai terhapus.
 
 /** TikTok: JSON di halaman video */
@@ -101,8 +117,9 @@ export function tiktokPage(html) {
 		d = JSON.parse(m[1]).__DEFAULT_SCOPE__['webapp.video-detail'];
 	} catch {}
 	if (!d) return { state: 'error' };
-	const s = d.itemInfo?.itemStruct?.stats;
-	if (s) return { state: 'ok', stats: { views: int(s.playCount), likes: int(s.diggCount), reposts: int(s.shareCount), replies: int(s.commentCount) } };
+	const item = d.itemInfo?.itemStruct;
+	const s = item?.stats;
+	if (s) return { state: 'ok', stats: { views: int(s.playCount), likes: int(s.diggCount), reposts: int(s.shareCount), replies: int(s.commentCount) }, caption: cleanCaption(item.desc) };
 	// 10204 = item doesn't exist; kode lain mis. privat
 	if (d.statusCode === 10204) return { state: 'notfound', reason: /exist/i.test(d.statusMsg ?? '') ? 'deleted' : null };
 	// 10216 = video privat, 10222 = akun privat
@@ -115,7 +132,10 @@ export function instagramPage(html) {
 	const social = /class="SocialProof"[^>]*>([\s\S]{0,1500})/.exec(html)?.[1].replace(/<[^>]+>/g, ' ');
 	const likes = json('edge_liked_by') ?? parseCount(/^\s*([\d.,]+\s*[KMB]?)\s+likes?\b/i.exec(social ?? '')?.[1]);
 	const stats = { views: json('video_view_count'), likes, reposts: null, replies: json('edge_media_to_comment') };
-	if (stats.views !== null || stats.likes !== null) return { state: 'ok', stats };
+	// isi caption setelah nama akun, sebelum daftar komentar; embed utuh tanpa blok caption = caption kosong
+	const cap = /class="Caption"[^>]*>\s*<a class="CaptionUsername"[^>]*>[^<]*<\/a>([\s\S]*?)<\/?div/.exec(html)?.[1];
+	const caption = cap !== undefined ? cleanCaption(htmlText(cap)) : /class="Footer"/.test(html) && !/class="Caption"/.test(html) ? '' : null;
+	if (stats.views !== null || stats.likes !== null) return { state: 'ok', stats, caption };
 	return { state: /EmbedBroken|EmbedIsBroken/.test(html) ? 'blocked' : 'error' };
 }
 
@@ -128,7 +148,8 @@ export function threadsPage(html) {
 		return c ? parseCount(c[1]) : 0;
 	});
 	if (n.length !== 4) return { state: 'error' };
-	return { state: 'ok', stats: { views: null, likes: n[0], replies: n[1], reposts: n[2] } };
+	const cap = /class="BodyTextContainer"[^>]*>([\s\S]*?)<\/?div/.exec(html)?.[1];
+	return { state: 'ok', stats: { views: null, likes: n[0], replies: n[1], reposts: n[2] }, caption: cleanCaption(htmlText(cap ?? '')) };
 }
 
 /**
@@ -150,7 +171,7 @@ export function mergeStats(res, extra) {
 	if (res.state !== 'ok' && (extra.likes ?? null) === null) return res;
 	const stats = { views: null, likes: null, reposts: null, replies: null, ...res.stats };
 	for (const k in extra) stats[k] ??= extra[k];
-	return { state: 'ok', stats };
+	return { ...res, state: 'ok', stats };
 }
 
 /**

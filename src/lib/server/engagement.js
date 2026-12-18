@@ -6,7 +6,7 @@ import { db } from './db/index.js';
 import { recapMetrics } from './recaps.js';
 import { tweet, resolveShare } from './media-preview.js';
 import { ENGAGEMENT_PLATFORMS } from '#lib/constants.js';
-import { engagementTarget, nextFetchAt, xStats, xGoneReason, youtubeStats, tiktokPage, instagramPage, threadsPage, facebookPage, extraStats, mergeStats, STOP_AFTER_DAYS } from './engagement-core.js';
+import { engagementTarget, nextFetchAt, xStats, xGoneReason, cleanCaption, youtubeVideos, tiktokPage, instagramPage, threadsPage, facebookPage, extraStats, mergeStats, STOP_AFTER_DAYS } from './engagement-core.js';
 
 const BATCH = 300; // rekap X / YouTube per putaran job
 const PAGE_BATCH = 150; // rekap per platform yang dibaca dari halaman publik
@@ -30,7 +30,7 @@ function due(list, limit, id = null) {
 		ORDER BY e.next_at NULLS FIRST, r.posted_at DESC LIMIT ${limit}`);
 }
 
-/** Simpan hasil satu rekap. res: { state, stats?, reason? }. ok/notfound/nopost → jadwal normal; selain itu → jadwal mundur */
+/** Simpan hasil satu rekap. res: { state, stats?, reason?, caption? }. ok/notfound/nopost → jadwal normal; selain itu → jadwal mundur */
 async function save(r, res) {
 	const good = ['ok', 'notfound', 'nopost'].includes(res.state);
 	const fails = good ? 0 : r.fails + 1;
@@ -40,13 +40,14 @@ async function save(r, res) {
 	const stale = await db.execute(sql`DELETE FROM recap_engagement WHERE recap_id = ${r.id} AND (url <> ${r.url} OR ${res.state === 'nopost'}) RETURNING 1`);
 	if (stale.length) await db.execute(sql`DELETE FROM recap_metrics WHERE recap_id = ${r.id}`);
 	await db.execute(sql`
-		INSERT INTO recap_engagement (recap_id, url, post_url, state, reason, views, likes, reposts, replies, fetched_at, next_at, fails)
-		VALUES (${r.id}, ${r.url}, ${r.postUrl ?? null}, ${res.state}, ${res.reason ?? null}, ${s.views ?? null}, ${s.likes ?? null}, ${s.reposts ?? null}, ${s.replies ?? null}, now(), ${next}::timestamptz, ${fails})
+		INSERT INTO recap_engagement (recap_id, url, post_url, state, reason, caption, views, likes, reposts, replies, fetched_at, next_at, fails)
+		VALUES (${r.id}, ${r.url}, ${r.postUrl ?? null}, ${res.state}, ${res.reason ?? null}, ${res.caption ?? null}, ${s.views ?? null}, ${s.likes ?? null}, ${s.reposts ?? null}, ${s.replies ?? null}, now(), ${next}::timestamptz, ${fails})
 		ON CONFLICT (recap_id) DO UPDATE SET
 			next_at = EXCLUDED.next_at, fails = EXCLUDED.fails, post_url = EXCLUDED.post_url
 			${good ? sql`, state = EXCLUDED.state, fetched_at = now(),
 				-- keterangan platform kadang gagal diambil: alasan terakhir dipertahankan selama postingan masih hilang
 				reason = CASE WHEN EXCLUDED.state = 'notfound' THEN coalesce(EXCLUDED.reason, recap_engagement.reason) END,
+				caption = coalesce(EXCLUDED.caption, recap_engagement.caption),
 				views = coalesce(EXCLUDED.views, recap_engagement.views), likes = coalesce(EXCLUDED.likes, recap_engagement.likes),
 				reposts = coalesce(EXCLUDED.reposts, recap_engagement.reposts), replies = coalesce(EXCLUDED.replies, recap_engagement.replies)` : sql``}`);
 	if (res.state === 'ok')
@@ -56,7 +57,7 @@ async function save(r, res) {
 
 async function fetchX(id) {
 	const res = await tweet(id).catch(() => ({ state: 'error' }));
-	if (res.state === 'ok') return { state: 'ok', stats: xStats(res.data.stats) };
+	if (res.state === 'ok') return { state: 'ok', stats: xStats(res.data.stats), caption: cleanCaption(res.data.text) };
 	if (res.state !== 'notfound') return { state: res.state };
 	const reason = await fetch(`https://publish.x.com/oembed?omit_script=1&url=${encodeURIComponent(`https://x.com/i/status/${id}`)}`, { headers: { 'user-agent': 'retwepo-link-preview' }, signal: AbortSignal.timeout(8000) })
 		.then(async (r) => xGoneReason(r.status, await r.text()))
@@ -96,17 +97,17 @@ async function fetchPage(r) {
 	}
 }
 
-/** YouTube per 50 ID: Map id → { state, stats } */
+/** YouTube per 50 ID: Map id → { state, stats, caption } */
 async function fetchYoutube(ids) {
 	const out = new Map();
 	for (let i = 0; i < ids.length; i += 50) {
 		const part = ids.slice(i, i + 50);
-		let stats = null;
+		let found = null;
 		try {
-			const res = await fetch(`https://www.googleapis.com/youtube/v3/videos?part=statistics&id=${part.join(',')}&key=${encodeURIComponent(YOUTUBE_API_KEY)}`, { signal: AbortSignal.timeout(10000) });
-			if (res.ok) stats = youtubeStats(await res.json());
+			const res = await fetch(`https://www.googleapis.com/youtube/v3/videos?part=statistics,snippet&id=${part.join(',')}&key=${encodeURIComponent(YOUTUBE_API_KEY)}`, { signal: AbortSignal.timeout(10000) });
+			if (res.ok) found = youtubeVideos(await res.json());
 		} catch {}
-		for (const id of part) out.set(id, !stats ? { state: 'error' } : stats.has(id) ? { state: 'ok', stats: stats.get(id) } : { state: 'notfound' });
+		for (const id of part) out.set(id, !found ? { state: 'error' } : found.has(id) ? { state: 'ok', ...found.get(id) } : { state: 'notfound' });
 	}
 	return out;
 }

@@ -46,7 +46,7 @@
 					<td data-label="">
 						<PlatformTag platform={r.platform} username={r.username} />
 						<div class="mt-1 ml-7 flex flex-wrap gap-1.5"><CampaignBadge name={r.campaign} /><TypeBadge type={r.type} /></div>
-						{#if r.issues}<div class="mt-1.5 ml-7"><IssueBadges issues={r.issues} repeatOf={r.repeatOf} /></div>{/if}
+						{#if r.issues}<div class="mt-1.5 ml-7"><IssueBadges issues={r.issues} repeatOf={r.repeatOf} weakCaption={r.weakCaption} /></div>{/if}
 					</td>
 					{#if showOwner}<td class="whitespace-nowrap" data-label="User">{r.nickname ?? r.email}</td>{/if}
 					<td class="max-w-52" data-label="URL">

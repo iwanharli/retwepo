@@ -20,7 +20,17 @@ export const RECAP_ISSUES = {
 	repeat: { label: 'Postingan berulang', desc: 'Postingan sama sudah direkap lebih dulu' },
 	comment: { label: 'Link komentar', desc: 'Dicatat Postingan, isinya komentar' },
 	username: { label: 'Username berbeda', desc: 'Username di link bukan akun rekap' },
-	late: { label: 'Terlambat dicatat', desc: 'Lebih dari 3 hari setelah posting' }
+	late: { label: 'Terlambat dicatat', desc: 'Lebih dari 3 hari setelah posting' },
+	samecap: { label: 'Caption sama persis', desc: 'Dipakai user lain, atau berulang di platform yang sama', caption: true },
+	nearcap: { label: 'Caption sangat mirip', desc: 'Minimal 70% katanya sama dengan caption lain', caption: true },
+	weakcap: { label: 'Caption lemah', desc: 'Kosong, hanya tagar, atau kurang dari 5 kata', caption: true }
+};
+
+/** Cakupan kelompok caption sama/mirip (lihat server/captions-core.js) */
+export const CAPTION_SCOPES = {
+	users: { label: 'Antar-user', desc: 'Dipakai lebih dari satu user', cls: 'bg-rose-50 text-rose-700 ring-rose-200' },
+	accounts: { label: 'User sama, platform sama', desc: 'Satu user memakainya lebih dari sekali di platform yang sama', cls: 'bg-amber-50 text-amber-800 ring-amber-200' },
+	platforms: { label: 'User sama, beda platform', desc: 'Satu user, sekali di tiap platform. Dianggap wajar, tidak dihitung perlu diperiksa', cls: 'bg-slate-100 text-slate-600 ring-slate-200' }
 };
 
 /** Alasan postingan tidak ditemukan, dari keterangan platform (lihat xGoneReason di server/engagement-core.js) */

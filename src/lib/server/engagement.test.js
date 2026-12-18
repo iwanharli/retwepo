@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { engagementTarget, nextFetchAt, xStats, xGoneReason, youtubeStats, parseCount, tiktokPage, instagramPage, threadsPage, facebookPage, extraStats, mergeStats } from './engagement-core.js';
+import { engagementTarget, nextFetchAt, xStats, xGoneReason, youtubeVideos, parseCount, tiktokPage, instagramPage, threadsPage, facebookPage, extraStats, mergeStats } from './engagement-core.js';
 
 const H = 3600000;
 
@@ -32,12 +32,12 @@ test('nextFetchAt: jadwal sesuai umur, mundur saat gagal, berhenti setelah 30 ha
 	assert.equal(after(nextFetchAt(ago(3), now, 10)), 24);
 });
 
-test('xStats & youtubeStats: angka valid saja', () => {
+test('xStats & youtubeVideos: angka valid saja', () => {
 	assert.deepEqual(xStats({ views: 1200, likes: 5, retweets: 2, replies: null }), { views: 1200, likes: 5, reposts: 2, replies: null });
-	const m = youtubeStats({ items: [{ id: 'a', statistics: { viewCount: '99', likeCount: '7', commentCount: '1' } }, { id: 'b' }] });
-	assert.deepEqual(m.get('a'), { views: 99, likes: 7, reposts: null, replies: 1 });
+	const m = youtubeVideos({ items: [{ id: 'a', snippet: { title: 'Judul', description: 'Isi' }, statistics: { viewCount: '99', likeCount: '7', commentCount: '1' } }, { id: 'b' }] });
+	assert.deepEqual(m.get('a'), { stats: { views: 99, likes: 7, reposts: null, replies: 1 }, caption: 'Judul\nIsi' });
 	assert.equal(m.has('b'), false);
-	assert.equal(youtubeStats(null).size, 0);
+	assert.equal(youtubeVideos(null).size, 0);
 });
 
 test('parseCount: pemisah ribuan & singkatan', () => {
@@ -52,7 +52,7 @@ test('nextFetchAt: halaman publik lebih jarang', () => {
 
 test('tiktokPage: angka, terhapus, privat, halaman tak dikenal', () => {
 	const page = (d) => `<script id="__UNIVERSAL_DATA_FOR_REHYDRATION__" type="application/json">${JSON.stringify({ __DEFAULT_SCOPE__: { 'webapp.video-detail': d } })}</script>`;
-	assert.deepEqual(tiktokPage(page({ statusCode: 0, itemInfo: { itemStruct: { stats: { playCount: 146, diggCount: 5, shareCount: 1, commentCount: 0 } } } })), { state: 'ok', stats: { views: 146, likes: 5, reposts: 1, replies: 0 } });
+	assert.deepEqual(tiktokPage(page({ statusCode: 0, itemInfo: { itemStruct: { desc: 'Halo #a', stats: { playCount: 146, diggCount: 5, shareCount: 1, commentCount: 0 } } } })), { state: 'ok', stats: { views: 146, likes: 5, reposts: 1, replies: 0 }, caption: 'Halo #a' });
 	assert.equal(tiktokPage(page({ statusCode: 10204 })).state, 'notfound');
 	assert.equal(tiktokPage(page({ statusCode: 10222 })).state, 'blocked');
 	assert.equal(tiktokPage('<html>captcha</html>').state, 'error');
@@ -60,7 +60,10 @@ test('tiktokPage: angka, terhapus, privat, halaman tak dikenal', () => {
 
 test('instagramPage: video (JSON), foto (teks), embed ditolak', () => {
 	const video = String.raw`{\"video_view_count\":20,\"edge_media_to_comment\":{\"count\":3},\"edge_liked_by\":{\"count\":7}}`;
-	assert.deepEqual(instagramPage(video), { state: 'ok', stats: { views: 20, likes: 7, reposts: null, replies: 3 } });
+	assert.deepEqual(instagramPage(video), { state: 'ok', stats: { views: 20, likes: 7, reposts: null, replies: 3 }, caption: null });
+	const cap = (c) => instagramPage(`${video}${c}<div class="Footer">`).caption;
+	assert.equal(cap('<div class="Caption"><a class="CaptionUsername" href="x">budi</a><br /><br />Baris 1 &amp; &#x1f30a;<br /><a href="t">#Laut</a><div class="CaptionComments">komentar</div></div>'), 'Baris 1 & 🌊\n#Laut');
+	assert.equal(cap(''), '');
 	assert.deepEqual(instagramPage('<div class="SocialProof"><a href="x">1,234 likes</a></div>').stats, { views: null, likes: 1234, reposts: null, replies: null });
 	assert.equal(instagramPage('<div class="EmbedBroken">').state, 'blocked');
 	assert.equal(instagramPage('<html></html>').state, 'error');
@@ -69,7 +72,8 @@ test('instagramPage: video (JSON), foto (teks), embed ditolak', () => {
 test('threadsPage: urutan ikon, tanpa angka = 0', () => {
 	const icon = (n) => `<span class="ActionBarIcon"><svg></svg>${n ? `<span class="ActionBarCount">${n}</span>` : ''}</span>`;
 	const bar = (...n) => `<div class="ActionBarContainer">${n.map(icon).join('')}</div>`;
-	assert.deepEqual(threadsPage(bar('1.2K', '', '4', '1')), { state: 'ok', stats: { views: null, likes: 1200, replies: 0, reposts: 4 } });
+	assert.deepEqual(threadsPage(bar('1.2K', '', '4', '1')), { state: 'ok', stats: { views: null, likes: 1200, replies: 0, reposts: 4 }, caption: '' });
+	assert.equal(threadsPage(`<span class="BodyTextContainer"><span>Halo<br>dunia</span></span><div class="M">${bar('1', '', '', '')}`).caption, 'Halo\ndunia');
 	assert.equal(threadsPage('<p>Post not available</p>').state, 'blocked');
 	assert.equal(threadsPage(bar('1', '2')).state, 'error');
 });

@@ -1,3 +1,24 @@
+<script module>
+	// yang sudah dimuat disimpan selama aplikasi terbuka: rekap yang dibuka lagi langsung tampil tanpa memuat ulang
+	const memo = new Map(); // endpoint → hasil (selain error)
+	const heights = new Map(); // src iframe → tinggi terukur (tidak melompat saat dibuka lagi)
+	function load(u, set) {
+		if (memo.has(u)) {
+			set(memo.get(u));
+			return;
+		}
+		let live = true;
+		fetch(u)
+			.then((r) => (r.ok ? r.json() : { state: 'error' }))
+			.catch(() => ({ state: 'error' }))
+			.then((d) => {
+				if (d.state !== 'error') memo.set(u, d);
+				if (live) set(d);
+			});
+		return () => (live = false);
+	}
+</script>
+
 <script>
 	import { ExternalLink, LoaderCircle, MessageCircle, Repeat2, Heart, Eye, Link2Off, SearchX, Lock, CloudOff, RefreshCw } from '@lucide/svelte';
 	import { PLATFORMS, fmtNum, fmtDate } from '#lib/constants.js';
@@ -25,12 +46,7 @@
 		attempt;
 		resolved = null;
 		if (!isShareLink(u)) return;
-		let live = true;
-		fetch(`/app/media/resolve?u=${encodeURIComponent(u)}`)
-			.then((r) => (r.ok ? r.json() : { state: 'error' }))
-			.catch(() => ({ state: 'error' }))
-			.then((d) => live && (resolved = d));
-		return () => (live = false);
+		return load(`/app/media/resolve?u=${encodeURIComponent(u)}`, (d) => (resolved = d));
 	});
 	const sharing = $derived(isShareLink(url));
 	const realUrl = $derived(sharing ? resolved?.url : url);
@@ -44,12 +60,7 @@
 		attempt;
 		check = null;
 		if (!u) return;
-		let live = true;
-		fetch(u)
-			.then((r) => (r.ok ? r.json() : { state: 'error' }))
-			.catch(() => ({ state: 'error' }))
-			.then((d) => live && (check = d));
-		return () => (live = false);
+		return load(u, (d) => (check = d));
 	});
 
 	const status = $derived(
@@ -84,12 +95,13 @@
 		attempt;
 		if (!frame) return;
 		loaded = slow = failed = false;
-		measured = null;
+		const src = frame.src;
+		measured = heights.get(src) ?? null;
 		const t = setTimeout(() => (slow = true), SLOW_MS);
 		// selisih kecil diabaikan agar tinggi tidak berganti-ganti terus
 		const measure = (h) => {
 			h = Math.ceil(h);
-			if (measured == null || Math.abs(h - measured) > 8) measured = h;
+			if (measured == null || Math.abs(h - measured) > 8) heights.set(src, (measured = h));
 		};
 		const onmessage = (e) => {
 			if (!frameEl || e.source !== frameEl.contentWindow) return;

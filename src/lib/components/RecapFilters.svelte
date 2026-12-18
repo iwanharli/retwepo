@@ -24,7 +24,7 @@
 	// jam bulat sebagai pilihan; nilai "HH:MM" (mis. dari halaman export) ditambahkan agar tetap terlihat & ikut terkirim
 	const hourOptions = (v, label) => [...(typeof v === 'string' ? [[v, label(v.replace(':', '.'))]] : []), ...HOURS.map((h) => [h, label(pad(h))])];
 	// dropdown filter di halaman; tersorot bila aktif
-	const sel = (on) => `input h-9 w-auto min-w-36 flex-1 py-0 text-[13px] sm:max-w-52 sm:min-w-0 sm:flex-none ${on ? 'border-brand-400 bg-brand-50 font-medium text-brand-700' : 'bg-white'}`;
+	const sel = (on) => `input h-10 min-w-40 flex-1 basis-0 py-0 text-sm ${on ? 'border-brand-400 bg-brand-50 font-medium text-brand-700' : 'bg-white'}`;
 	const chipCls = 'inline-flex h-7 items-center gap-1.5 rounded-full bg-brand-50 pr-2 text-xs font-medium text-brand-700 hover:bg-brand-100';
 </script>
 

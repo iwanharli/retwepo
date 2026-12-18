@@ -109,6 +109,8 @@
 			label: labels.length > 1 ? `${selects[key]?.all?.replace(/^Semua /, '').replace(/^./, (c) => c.toUpperCase()) ?? key}: ${labels.slice(0, 2).join(', ')}${labels.length > 2 ? ` +${labels.length - 2}` : ''}` : labels[0]
 		}));
 	}
+	// filter di halaman → bar dua baris penuh dengan teks lebih besar
+	const twoRows = $derived(Boolean((dates && quickDates) || inline));
 	const chipCls = 'inline-flex h-7 items-center gap-1 rounded-full bg-brand-50 pr-2 pl-2.5 text-xs font-medium text-brand-700 hover:bg-brand-100';
 </script>
 
@@ -181,19 +183,27 @@
 		</div>
 	{/if}
 
-	<!-- bar ringkas: satu baris, tanpa kartu -->
+	<!-- bar ringkas; dengan filter di halaman jadi dua baris penuh: cari · periode · Filter / dropdown · chip · Reset -->
 	<div class="flex flex-wrap items-center gap-2">
 		{#if search}
-			<div class="relative min-w-56 flex-1 sm:max-w-md">
+			<div class="relative min-w-56 flex-1 {twoRows ? '' : 'sm:max-w-md'}">
 				<Search class="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-slate-400" />
-				<input class="input h-9 bg-white pl-9 {search.value ? 'border-brand-400 ring-2 ring-brand-500/15' : ''}" name={searchName} value={search.value ?? ''} placeholder={search.placeholder} aria-label="Cari" />
+				<input class="input {twoRows ? 'h-10 text-sm' : 'h-9'} bg-white pl-9 {search.value ? 'border-brand-400 ring-2 ring-brand-500/15' : ''}" name={searchName} value={search.value ?? ''} placeholder={search.placeholder} aria-label="Cari" />
 			</div>
 		{/if}
 		{#if search && !hasDrawer}<button class="btn btn-secondary"><Search /> Cari</button>{/if}
+		{#if dates && quickDates}
+			<div class="flex max-w-full items-center gap-0.5 overflow-x-auto rounded-xl bg-white p-1 shadow-sm ring-1 ring-slate-200" role="group" aria-label="Periode">
+				{#each PRESETS as [lbl, n]}
+					<button type="button" onclick={() => { setPreset(n); submit(); }} class="shrink-0 rounded-lg px-3 py-1.5 text-sm font-medium whitespace-nowrap transition {activePreset === n ? 'bg-brand-600 text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100'}">{lbl}</button>
+				{/each}
+				<button type="button" onclick={() => (open = true)} title="Pilih rentang tanggal" class="inline-flex shrink-0 items-center gap-1.5 rounded-lg whitespace-nowrap px-3 py-1.5 text-sm font-medium transition {activePreset === null ? 'bg-brand-600 text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100'}"><CalendarDays class="size-4" />{activePreset === null ? periodLabel : 'Tanggal…'}</button>
+			</div>
+		{/if}
 		{#if hasDrawer}
 			<!-- angka di tombol: hanya filter yang ada di drawer -->
 			{@const n = activeCount - (search && params.get(searchName) ? 1 : 0) - inlineKeys.reduce((m, k) => m + valuesOf(k).length, 0)}
-			<button type="button" class="btn h-9 bg-white ring-1 {n ? 'text-brand-700 ring-brand-300' : 'text-slate-700 ring-slate-200'} shadow-sm hover:bg-slate-50" onclick={() => (open = true)} aria-expanded={open}>
+			<button type="button" class="btn {twoRows ? 'h-10 text-sm' : 'h-9'} bg-white ring-1 {n ? 'text-brand-700 ring-brand-300' : 'text-slate-700 ring-slate-200'} shadow-sm hover:bg-slate-50" onclick={() => (open = true)} aria-expanded={open}>
 				<SlidersHorizontal /> Filter{#if n}<span class="-mr-1 rounded-full bg-brand-600 px-1.5 text-[11px] leading-5 text-white">{n}</span>{/if}
 			</button>
 		{/if}
@@ -202,26 +212,23 @@
 				<CalendarDays class="size-3.5 text-slate-400" />{periodLabel}
 			</button>
 		{/if}
-		{#if (dates && quickDates) || inline}
-			<!-- filter utama langsung di halaman: berubah = langsung diterapkan -->
-			<div class="flex w-full flex-wrap items-center gap-2">
-				{#if dates && quickDates}
-					<div class="flex max-w-full items-center gap-1 overflow-x-auto rounded-xl bg-white p-1 shadow-sm ring-1 ring-slate-200" role="group" aria-label="Periode">
-						{#each PRESETS as [lbl, n]}
-							<button type="button" onclick={() => { setPreset(n); submit(); }} class="shrink-0 rounded-lg px-2.5 py-1 text-xs font-medium whitespace-nowrap transition {activePreset === n ? 'bg-brand-600 text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100'}">{lbl}</button>
-						{/each}
-						<button type="button" onclick={() => (open = true)} title="Pilih rentang tanggal" class="inline-flex shrink-0 items-center gap-1 rounded-lg whitespace-nowrap px-2.5 py-1 text-xs font-medium transition {activePreset === null ? 'bg-brand-600 text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100'}"><CalendarDays class="size-3.5" />{activePreset === null ? periodLabel : 'Tanggal…'}</button>
-					</div>
-				{/if}
-				{#if inline}{@render inline(submit)}{/if}
-			</div>
-		{/if}
-		{#each activeGroups() as g (g.key)}
-			<a href={without(g.key)} class={chipCls} title="Hapus filter {g.label}">{g.label}<X class="size-3 opacity-60" /></a>
-		{/each}
-		{#if chips}{@render chips()}{/if}
-		{#if activeCount}
-			<a href={resetHref} class="ml-auto inline-flex h-7 items-center gap-1 rounded-full px-2 text-xs text-slate-500 hover:bg-white hover:text-rose-600"><FunnelX class="size-3.5" />Reset</a>
-		{/if}
+		{#if !inline}{@render tail()}{/if}
 	</div>
+	{#if inline}
+		<!-- filter utama langsung di halaman: berubah = langsung diterapkan -->
+		<div class="mt-2 flex flex-wrap items-center gap-2">
+			{@render inline(submit)}
+			{@render tail()}
+		</div>
+	{/if}
 </form>
+
+{#snippet tail()}
+	{#each activeGroups() as g (g.key)}
+		<a href={without(g.key)} class={chipCls} title="Hapus filter {g.label}">{g.label}<X class="size-3 opacity-60" /></a>
+	{/each}
+	{#if chips}{@render chips()}{/if}
+	{#if activeCount}
+		<a href={resetHref} class="inline-flex h-8 shrink-0 items-center gap-1 rounded-full px-2.5 text-sm text-slate-500 hover:bg-white hover:text-rose-600"><FunnelX class="size-4" />Reset</a>
+	{/if}
+{/snippet}

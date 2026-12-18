@@ -5,6 +5,7 @@
 	import FilterBar from './FilterBar.svelte';
 	import FilterSelect from './FilterSelect.svelte';
 	import PlatformIcon from './PlatformIcon.svelte';
+	import PickSelect from './PickSelect.svelte';
 
 	/**
 	 * Filter halaman rekap (Riwayat Rekap user & Semua Rekap admin).
@@ -23,8 +24,6 @@
 	const pad = (h) => String(h).padStart(2, '0');
 	// jam bulat sebagai pilihan; nilai "HH:MM" (mis. dari halaman export) ditambahkan agar tetap terlihat & ikut terkirim
 	const hourOptions = (v, label) => [...(typeof v === 'string' ? [[v, label(v.replace(':', '.'))]] : []), ...HOURS.map((h) => [h, label(pad(h))])];
-	// dropdown filter di halaman; tersorot bila aktif
-	const sel = (on) => `input h-10 min-w-40 flex-1 basis-0 py-0 text-sm ${on ? 'border-brand-400 bg-brand-50 font-medium text-brand-700' : 'bg-white'}`;
 	const chipCls = 'inline-flex h-7 items-center gap-1.5 rounded-full bg-brand-50 pr-2 text-xs font-medium text-brand-700 hover:bg-brand-100';
 </script>
 
@@ -42,28 +41,21 @@
 </FilterBar>
 
 {#snippet mainFilters(submit)}
+	<PickSelect name="campaign" value={String(f.campaign ?? '')} all="Semua kampanye" label="Kampanye" onchange={submit} options={campaigns.map((c) => [c.id, c.name])} />
 	{#if accounts}
-		<select name="account" value={String(f.account ?? '')} onchange={submit} class={sel(f.account)} aria-label="Akun">
-			<option value="">Semua akun</option>
-			{#each accounts as a}<option value={String(a.id)}>{PLATFORMS[a.platform].short} · @{a.username}</option>{/each}
-		</select>
+		<PickSelect name="account" value={String(f.account ?? '')} all="Semua akun" label="Akun" onchange={submit} options={accounts.map((a) => [a.id, `@${a.username}`, a.platform])} />
 	{:else}
 		<!-- beberapa platform sekaligus (mis. dari link halaman lain) tetap terjaga sebagai satu pilihan -->
-		<select name="platform" value={f.platforms.join(',')} onchange={submit} class={sel(f.platforms.length)} aria-label="Platform">
-			<option value="">Semua platform</option>
-			{#if f.platforms.length > 1}<option value={f.platforms.join(',')}>{f.platforms.length} platform</option>{/if}
-			{#each PLATFORM_KEYS as k}<option value={k}>{PLATFORMS[k].label}</option>{/each}
-		</select>
+		<PickSelect
+			name="platform"
+			value={f.platforms.join(',')}
+			all="Semua platform"
+			label="Platform"
+			onchange={submit}
+			options={[...(f.platforms.length > 1 ? [[f.platforms.join(','), `${f.platforms.length} platform`]] : []), ...PLATFORM_KEYS.map((k) => [k, PLATFORMS[k].label])]}
+		/>
 	{/if}
-	<select name="campaign" value={String(f.campaign ?? '')} onchange={submit} class={sel(f.campaign)} aria-label="Kampanye">
-		<option value="">Semua kampanye</option>
-		{#each campaigns as c}<option value={String(c.id)}>#{c.name}</option>{/each}
-	</select>
-	<select name="type" value={f.type ?? ''} onchange={submit} class={sel(f.type)} aria-label="Tipe">
-		<option value="">Semua tipe</option>
-		<option value="post">Postingan</option>
-		<option value="reply">Panel</option>
-	</select>
+	<PickSelect name="type" value={f.type ?? ''} all="Semua tipe" label="Tipe" onchange={submit} options={[['post', 'Postingan'], ['reply', 'Panel']]} />
 {/snippet}
 
 {#snippet dateFilters()}

@@ -25,14 +25,15 @@
 	import RecapHistory from './RecapHistory.svelte';
 	import DeletedNotice from './DeletedNotice.svelte';
 	import DuplicateBadge from './DuplicateBadge.svelte';
+	import OriginalMedia from './OriginalMedia.svelte';
 
 	/**
 	 * Tampilan detail satu rekap.
 	 * r: hasil getRecap(); backHref: tujuan tombol kembali
 	 * ownerHref: link ke detail pemilik (admin); actions: tombol aksi (snippet)
-	 * compact: satu kolom, untuk drawer (tanpa tombol kembali)
+	 * compact: satu kolom, untuk drawer (tanpa tombol kembali); media=false: screenshot & postingan asli tampil di luar (panggung drawer)
 	 */
-	let { r, history = null, backHref = null, backLabel = 'Kembali', ownerHref = null, actions = null, compact = false } = $props();
+	let { r, history = null, backHref = null, backLabel = 'Kembali', ownerHref = null, actions = null, compact = false, media = true } = $props();
 
 	let lightbox = $state(false);
 	const p = $derived(PLATFORMS[r.platform]);
@@ -49,8 +50,10 @@
 {#if r.deletedAt}<DeletedNotice {r} />{/if}
 
 <div class="grid gap-6 {compact ? '' : 'xl:grid-cols-5'}">
+	{#if media}
+	<div class="space-y-6 {compact ? '' : 'xl:col-span-3'}">
 	<!-- Bukti screenshot -->
-	<section class="card overflow-hidden p-0 {compact ? '' : 'xl:col-span-3'}">
+	<section class="card overflow-hidden p-0">
 		<div class="card-header">
 			<div class="card-title">Bukti screenshot</div>
 			{#if r.screenshotPath}
@@ -84,13 +87,21 @@
 				download="rekap-{r.id}.webp"
 			/>
 		{:else}
-			<div class="flex flex-col items-center justify-center gap-2 bg-slate-50 py-24 text-slate-400">
-				<ImageOff class="size-10" />
-				<p class="text-sm">Rekap ini tidak memiliki screenshot</p>
-				{#if r.url}<a href={r.url} target="_blank" rel="noopener noreferrer" class="btn btn-soft-brand btn-sm mt-2"><ExternalLink /> Buka postingan</a>{/if}
+			<div class="flex items-center justify-center gap-2 bg-slate-50 py-6 text-sm text-slate-400">
+				<ImageOff class="size-5" /> Rekap ini tidak memiliki screenshot
 			</div>
 		{/if}
 	</section>
+
+	<!-- Postingan asli (embed platform / fxtwitter) -->
+	<section class="card overflow-hidden p-0">
+		<div class="card-header">
+			<div class="card-title">Postingan asli</div>
+		</div>
+		<div class="h-[70vh] max-h-[680px] min-h-96"><OriginalMedia platform={r.platform} url={r.url} /></div>
+	</section>
+	</div>
+	{/if}
 
 	<!-- Informasi -->
 	<aside class="space-y-6 {compact ? '' : 'xl:col-span-2'}">

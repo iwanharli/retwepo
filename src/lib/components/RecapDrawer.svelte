@@ -1,10 +1,12 @@
 <script>
 	import { fade } from 'svelte/transition';
 	import { page } from '$app/state';
+	import { MediaQuery } from 'svelte/reactivity';
 	import { goto, preloadData } from '$app/navigation';
 	import { X, LoaderCircle, Maximize } from '@lucide/svelte';
 	import { PLATFORMS, adminUserHref } from '#lib/constants.js';
 	import RecapDetail from './RecapDetail.svelte';
+	import MediaStage from './MediaStage.svelte';
 
 	/**
 	 * Bungkus daftar rekap: klik link `{detailBase}/{id}` di dalamnya membuka detail di panel samping
@@ -14,6 +16,8 @@
 	let { detailBase, showOwner = false, actions = null, children } = $props();
 
 	let loadingHref = $state(null);
+	// layar lebar: media tampil di panggung kiri drawer, bukan di dalam drawer
+	const stage = new MediaQuery('min-width: 1180px');
 	const data = $derived(page.state.recap ?? null);
 	const r = $derived(data?.r);
 	const href = $derived(r ? `${detailBase}/${r.id}` : loadingHref);
@@ -50,6 +54,8 @@
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
 <div {onclick}>{@render children()}</div>
 
+{#if r && stage.current}<MediaStage {r} right={700} />{/if}
+
 {#if open}
 	<button type="button" class="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-[2px]" transition:fade={{ duration: 180 }} onclick={close} aria-label="Tutup detail"></button>
 {/if}
@@ -71,7 +77,7 @@
 
 	<div class="min-h-0 flex-1 overflow-y-auto p-4 sm:p-5">
 		{#if r}
-			<RecapDetail {r} history={data.history} ownerHref={showOwner ? adminUserHref(r.userId, r.userStatus) : null} compact />
+			<RecapDetail {r} history={data.history} ownerHref={showOwner ? adminUserHref(r.userId, r.userStatus) : null} compact media={!stage.current} />
 		{:else if open}
 			<div class="flex items-center justify-center gap-2 py-24 text-sm text-slate-500"><LoaderCircle class="size-4 animate-spin" /> Memuat detail…</div>
 		{/if}

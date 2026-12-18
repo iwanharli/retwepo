@@ -30,24 +30,27 @@
 	 * Tampilan detail satu rekap.
 	 * r: hasil getRecap(); backHref: tujuan tombol kembali
 	 * ownerHref: link ke detail pemilik (admin); actions: tombol aksi (snippet)
+	 * compact: satu kolom, untuk drawer (tanpa tombol kembali)
 	 */
-	let { r, history = null, backHref, backLabel = 'Kembali', ownerHref = null, actions = null } = $props();
+	let { r, history = null, backHref = null, backLabel = 'Kembali', ownerHref = null, actions = null, compact = false } = $props();
 
 	let lightbox = $state(false);
 	const p = $derived(PLATFORMS[r.platform]);
 	const pretty = (u) => u?.replace(/^https?:\/\/(www\.)?/, '');
 </script>
 
-<div class="mb-6 flex flex-wrap items-center justify-between gap-3">
-	<a href={backHref} class="btn btn-ghost -ml-3"><ArrowLeft /> {backLabel}</a>
-	{#if actions}<div class="flex flex-wrap items-center gap-2">{@render actions()}</div>{/if}
-</div>
+{#if backHref || actions}
+	<div class="mb-6 flex flex-wrap items-center justify-between gap-3">
+		{#if backHref}<a href={backHref} class="btn btn-ghost -ml-3"><ArrowLeft /> {backLabel}</a>{/if}
+		{#if actions}<div class="flex flex-wrap items-center gap-2">{@render actions()}</div>{/if}
+	</div>
+{/if}
 
 {#if r.deletedAt}<DeletedNotice {r} />{/if}
 
-<div class="grid gap-6 xl:grid-cols-5">
+<div class="grid gap-6 {compact ? '' : 'xl:grid-cols-5'}">
 	<!-- Bukti screenshot -->
-	<section class="card overflow-hidden p-0 xl:col-span-3">
+	<section class="card overflow-hidden p-0 {compact ? '' : 'xl:col-span-3'}">
 		<div class="card-header">
 			<div class="card-title">Bukti screenshot</div>
 			{#if r.screenshotPath}
@@ -63,7 +66,7 @@
 				onclick={() => (lightbox = true)}
 				aria-label="Buka screenshot layar penuh"
 			>
-				<img src="/uploads/{r.screenshotPath}" alt="Screenshot rekap" class="mx-auto max-h-[75vh] w-auto max-w-full object-contain" />
+				<img src="/uploads/{r.screenshotPath}" alt="Screenshot rekap" class="mx-auto {compact ? 'max-h-[55vh]' : 'max-h-[75vh]'} w-auto max-w-full object-contain" />
 				<span
 					class="absolute inset-0 flex items-center justify-center bg-slate-900/0 opacity-0 transition group-hover:bg-slate-900/30 group-hover:opacity-100"
 				>
@@ -90,7 +93,7 @@
 	</section>
 
 	<!-- Informasi -->
-	<aside class="space-y-6 xl:col-span-2">
+	<aside class="space-y-6 {compact ? '' : 'xl:col-span-2'}">
 		<section class="card p-0">
 			<div class="flex items-center gap-4 border-b border-slate-100 p-5">
 				<PlatformIcon platform={r.platform} size={48} class="rounded-xl" />

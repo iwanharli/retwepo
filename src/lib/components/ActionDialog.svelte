@@ -53,11 +53,12 @@
 	};
 	const t = $derived(TONES[tone] ?? TONES.danger);
 
-	// pertahankan query string (filter/pencarian) saat memanggil form action
+	// pertahankan query string (filter/pencarian) saat memanggil form action;
+	// path eksplisit: saat drawer detail terbuka, URL browser = URL detail (shallow routing)
 	const actionUrl = $derived.by(() => {
 		const q = new URLSearchParams(page.url.search);
 		const rest = [...q].length ? `${q}&` : '';
-		return `?${rest}/${action}`;
+		return `${page.url.pathname}?${rest}/${action}`;
 	});
 
 	function onOpenChange(v) {

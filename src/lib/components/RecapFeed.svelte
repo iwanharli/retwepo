@@ -1,14 +1,16 @@
 <script>
 	import { untrack } from 'svelte';
 	import { page } from '$app/state';
+	import { goto, preloadData } from '$app/navigation';
 	import { Trash2, LoaderCircle, CircleCheck, SquarePen, Eye, RotateCcw } from '@lucide/svelte';
 	import RecapCard from './RecapCard.svelte';
 	import RecapTable from './RecapTable.svelte';
 	import ActionDialog from './ActionDialog.svelte';
+	import RecapDrawer from './RecapDrawer.svelte';
 	import PlatformTag from './PlatformTag.svelte';
 	import TypeBadge from './TypeBadge.svelte';
 	import CampaignBadge from './CampaignBadge.svelte';
-	import { fmtNum, fmtDate } from '#lib/constants.js';
+	import { fmtNum, fmtDate, adminUserHref } from '#lib/constants.js';
 
 	/**
 	 * Daftar rekap dengan infinite scroll (grid/tabel).
@@ -71,6 +73,31 @@
 		rows = rows.filter((r) => r.id !== id);
 		total -= 1;
 	}
+
+	// ---- detail di drawer (shallow routing): URL tetap /…/recaps/{id}, refresh = halaman penuh
+	let loadingHref = $state(null);
+	const detail = $derived(page.state.recap ?? null);
+	const drawerHref = $derived(detail ? `${detailBase}/${detail.r.id}` : loadingHref);
+
+	async function openDetail(e) {
+		if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+		const a = /** @type {Element} */ (e.target).closest('a[href]');
+		if (!a || a.getAttribute('target')) return;
+		const href = new URL(a.href).pathname;
+		if (/^(.*)\/\d+$/.exec(href)?.[1] !== detailBase) return;
+		e.preventDefault();
+		loadingHref = href;
+		const res = await preloadData(href);
+		if (loadingHref !== href) return; // ditutup sebelum selesai memuat
+		loadingHref = null;
+		if (res.type === 'loaded' && res.status === 200) goto(href, { shallow: true, state: { recap: { r: res.data.r, history: res.data.history } } });
+		else goto(href);
+	}
+
+	function closeDetail() {
+		if (detail) history.back();
+		loadingHref = null;
+	}
 </script>
 
 {#snippet del(r)}
@@ -78,6 +105,21 @@
 	{#if canEdit && !r.deletedAt}
 		<a href="/app/recaps/{r.id}/edit" class="btn btn-soft-brand btn-sm"><SquarePen /> Edit</a>
 	{/if}
+	{@render manage(r, () => removeRow(r.id))}
+{/snippet}
+
+{#snippet drawerActions(r)}
+	{#if canDelete}
+		<a href="/admin/recaps?q={encodeURIComponent(r.username)}&from=&to=" class="btn btn-soft-brand btn-sm">Rekap lain akun ini</a>
+	{/if}
+	{#if canEdit && !r.deletedAt}
+		<a href="/app/recaps/{r.id}/edit" class="btn btn-soft-brand btn-sm"><SquarePen /> Edit rekap</a>
+	{/if}
+	{@render manage(r, () => (closeDetail(), removeRow(r.id)))}
+{/snippet}
+
+<!-- hapus / pulihkan (admin) -->
+{#snippet manage(r, done)}
 	{#if canDelete && r.deletedAt}
 	<ActionDialog
 		action="restore"
@@ -88,7 +130,7 @@
 		description="Rekap kembali aktif, dihitung di statistik, dan pemilik mendapat notifikasi."
 		confirmLabel="Pulihkan"
 		triggerClass="btn btn-soft-success btn-sm"
-		onSuccess={() => removeRow(r.id)}
+		onSuccess={done}
 	>
 		{#snippet trigger()}<RotateCcw /> Pulihkan{/snippet}
 		<div class="text-sm"><b>@{r.username}</b> · {fmtDate(r.postedAt, true)}</div>
@@ -106,7 +148,7 @@
 		note={{ label: 'Alasan penghapusan', placeholder: 'Mis. bukti palsu, duplikat…', presets: ['Rekap duplikat', 'Bukti tidak valid / palsu', 'Bukan milik akun ini', 'Diminta oleh user'], hint: 'Opsional — ditampilkan kepada user & dicatat di log.' }}
 		triggerClass="btn btn-soft-danger btn-sm btn-icon"
 		triggerLabel="Hapus rekap"
-		onSuccess={() => removeRow(r.id)}
+		onSuccess={done}
 	>
 		{#snippet trigger()}<Trash2 />{/snippet}
 		<div class="flex items-center justify-between gap-3">
@@ -121,7 +163,18 @@
 	{/if}
 {/snippet}
 
+<RecapDrawer
+	open={Boolean(detail || loadingHref)}
+	data={detail}
+	href={drawerHref}
+	onclose={closeDetail}
+	ownerHref={showOwner && detail ? adminUserHref(detail.r.userId, detail.r.userStatus) : null}
+	actions={drawerActions}
+/>
+
 {#if rows.length}
+	<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+	<div onclick={openDetail}>
 	{#if view === 'list'}
 		<RecapTable {rows} {showOwner} {detailBase} {sort} actions={del} />
 	{:else}
@@ -131,6 +184,7 @@
 			{/each}
 		</div>
 	{/if}
+	</div>
 
 	<div bind:this={sentinel} class="flex flex-col items-center gap-2 py-10 text-sm text-slate-500">
 		{#if loading}

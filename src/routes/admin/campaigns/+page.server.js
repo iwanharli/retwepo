@@ -13,8 +13,12 @@ export async function load() {
 			count(r.id)::int AS total,
 			count(r.id) FILTER (WHERE r.posted_at >= now() - interval '30 days')::int AS month,
 			count(DISTINCT r.user_id)::int AS users,
-			max(r.posted_at) AS last_at
+			max(r.posted_at) AS last_at,
+			-- engagement terakhir tiap rekap (sama dengan Statistik); bigint → float agar terbaca sebagai angka
+			sum(e.views)::float8 AS views, sum(e.likes)::float8 AS likes, sum(e.reposts)::float8 AS reposts, sum(e.replies)::float8 AS eng_replies,
+			count(e.recap_id) FILTER (WHERE e.state = 'ok')::int AS tracked
 		FROM campaigns c LEFT JOIN active_recaps r ON r.campaign_id = c.id
+		LEFT JOIN recap_engagement e ON e.recap_id = r.id
 		GROUP BY c.id ORDER BY c.sort_order, c.id`);
 	return { campaigns: [...rows] };
 }

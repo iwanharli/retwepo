@@ -1,7 +1,7 @@
 <script>
 	import { enhance } from '$app/forms';
-	import { Megaphone, Plus, Hash, Pencil, Lock, LockOpen, Images, LoaderCircle, CalendarRange } from '@lucide/svelte';
-	import { fmtDate, fmtNum } from '#lib/constants.js';
+	import { Megaphone, Plus, Hash, Pencil, Lock, LockOpen, Images, LoaderCircle, CalendarRange, Eye, Heart, Repeat2, MessageCircle } from '@lucide/svelte';
+	import { fmtDate, fmtNum, fmtCompact } from '#lib/constants.js';
 	import PageHeader from '#lib/components/PageHeader.svelte';
 	import Flash from '#lib/components/Flash.svelte';
 	import Badge from '#lib/components/Badge.svelte';
@@ -72,6 +72,21 @@
 				<div><dt class="text-xs text-slate-500">User</dt><dd class="text-lg font-semibold">{fmtNum(c.users)}</dd></div>
 				<div><dt class="text-xs text-slate-500">Terakhir</dt><dd class="text-sm font-medium">{c.last_at ? fmtDate(c.last_at) : '—'}</dd></div>
 			</dl>
+
+			<div>
+				<div class="mb-1.5 flex items-baseline justify-between gap-2 text-xs">
+					<span class="font-medium text-slate-700">Engagement</span>
+					<span class="text-slate-500" title="Rekap yang angkanya sudah terbaca dari platform">{fmtNum(c.tracked)} dari {fmtNum(c.total)} rekap terbaca</span>
+				</div>
+				<dl class="grid grid-cols-2 gap-3 rounded-xl bg-violet-50/60 sm:grid-cols-4 p-3 text-center">
+					{#each [[Eye, 'Views', c.views], [Heart, 'Likes', c.likes], [Repeat2, 'Repost/share', c.reposts], [MessageCircle, 'Komentar', c.eng_replies]] as [Icon, label, n] (label)}
+						<div title={n === null ? 'Belum ada angka' : `${n.toLocaleString('id-ID')} ${label.toLowerCase()}`}>
+							<dt class="flex items-center justify-center gap-1 text-xs text-slate-500"><Icon class="size-3.5" /><span class="truncate">{label}</span></dt>
+							<dd class="text-lg font-semibold {n === null ? 'text-slate-300' : ''}">{n === null ? '—' : fmtCompact(n)}</dd>
+						</div>
+					{/each}
+				</dl>
+			</div>
 
 			<div class="mt-auto flex flex-wrap justify-end gap-1.5">
 				<a href="/admin/recaps?campaign={c.id}&from=&to=" class="btn btn-soft-brand btn-sm"><Images /> Rekap</a>

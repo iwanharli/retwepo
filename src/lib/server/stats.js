@@ -3,6 +3,7 @@ import { db } from './db/index.js';
 import { TZ, ENGAGEMENT_PLATFORMS } from '#lib/constants.js';
 import { dayList } from './dates.js';
 import { platformCond } from './filters.js';
+import { qualityByBucket } from './issues.js';
 
 const rows = async (q) => [...(await db.execute(q))];
 const one = async (q) => (await db.execute(q))[0];
@@ -298,4 +299,92 @@ export async function userStats(userId, range) {
 		if (i >= 0) series[r.type][i] = r.n;
 	}
 	return { days, series, perAccount, summary, engagement };
+}
+
+const VIEW_BUCKETS = ['0', '1–100', '101–1 rb', '1 rb–10 rb', '10 rb–100 rb', '> 100 rb'];
+const H = 3600000;
+
+/**
+ * Tab "Engagement & Kualitas" di Statistik. Rekap = yang diposting dalam rentang (filter platform & kampanye berlaku),
+ * kecuali tren: engagement yang bertambah di tiap hari/jam rentang, dari riwayat pengambilan (recap_metrics).
+ */
+export async function engagementStats(range) {
+	const { from, to, platforms = [], campaign = null } = range;
+	const hourly = from === to;
+	const bucketFmt = hourly ? 'HH24' : 'YYYY-MM-DD';
+	const [start, end] = [range.start, range.end].map(iso);
+	const P = pf(platforms, campaign);
+	// engagement berhenti diambil 30 hari setelah posting: rekap yang lebih lama tidak mungkin bertambah di rentang ini
+	const since = iso(new Date(range.start.getTime() - 31 * 24 * H));
+	// hasil pengambilan dari URL lama (rekap diedit) tidak dipakai
+	const E = sql`JOIN recap_engagement e ON e.recap_id = r.id AND e.url = r.url`;
+
+	const [growth, perPlatform, heat, spread] = await Promise.all([
+		// pertambahan = selisih dengan angka tertinggi sebelumnya; angka yang turun tidak dihitung minus
+		rows(sql`
+			WITH m AS (
+				SELECT m.fetched_at, a.platform,
+					greatest(m.views - coalesce(max(m.views) OVER w, 0), 0) AS dv,
+					greatest(m.likes - coalesce(max(m.likes) OVER w, 0), 0) AS dl
+				FROM recap_metrics m JOIN active_recaps r ON r.id = m.recap_id JOIN social_accounts a ON a.id = r.social_account_id
+				WHERE r.posted_at >= ${since} AND m.fetched_at < ${end} ${P}
+				WINDOW w AS (PARTITION BY m.recap_id ORDER BY m.fetched_at, m.id ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING)
+			)
+			SELECT to_char(fetched_at AT TIME ZONE ${TZ}, ${bucketFmt}) AS day, platform, sum(dv)::float8 AS views, sum(dl)::float8 AS likes
+			FROM m WHERE fetched_at >= ${start} GROUP BY 1, 2`),
+
+		rows(sql`
+			SELECT a.platform, count(*)::int AS n, avg(e.views)::float8 AS avg,
+				percentile_cont(0.5) WITHIN GROUP (ORDER BY e.views)::float8 AS median
+			FROM active_recaps r JOIN social_accounts a ON a.id = r.social_account_id ${E}
+			WHERE r.posted_at >= ${start} AND r.posted_at < ${end} AND e.views IS NOT NULL ${P}
+			GROUP BY 1 ORDER BY 3 DESC`),
+
+		rows(sql`
+			SELECT extract(isodow FROM r.posted_at AT TIME ZONE ${TZ})::int AS dow,
+				extract(hour FROM r.posted_at AT TIME ZONE ${TZ})::int AS hour,
+				avg(e.views)::float8 AS avg, count(*)::int AS n
+			FROM active_recaps r JOIN social_accounts a ON a.id = r.social_account_id ${E}
+			WHERE r.posted_at >= ${start} AND r.posted_at < ${end} AND e.views IS NOT NULL ${P}
+			GROUP BY 1, 2`),
+
+		rows(sql`
+			SELECT a.platform, CASE WHEN e.views = 0 THEN 0 WHEN e.views <= 100 THEN 1 WHEN e.views <= 1000 THEN 2
+				WHEN e.views <= 10000 THEN 3 WHEN e.views <= 100000 THEN 4 ELSE 5 END AS bucket, count(*)::int AS n
+			FROM active_recaps r JOIN social_accounts a ON a.id = r.social_account_id ${E}
+			WHERE r.posted_at >= ${start} AND r.posted_at < ${end} AND e.views IS NOT NULL ${P}
+			GROUP BY 1, 2`)
+	]);
+
+	const days = hourly ? Array.from({ length: 24 }, (_, h) => String(h).padStart(2, '0')) : dayList(from, to);
+	const idx = new Map(days.map((d, i) => [d, i]));
+	const trend = { views: {}, likes: days.map(() => 0) };
+	for (const g of growth) {
+		const i = idx.get(g.day);
+		if (i === undefined) continue;
+		(trend.views[g.platform] ??= days.map(() => 0))[i] += g.views;
+		trend.likes[i] += g.likes;
+	}
+
+	const views = {};
+	for (const b of spread) (views[b.platform] ??= VIEW_BUCKETS.map(() => 0))[b.bucket] = b.n;
+
+	// kualitas: per hari (≤ 62 hari) atau per minggu mulai Senin, menurut waktu posting WIB
+	const weekly = !hourly && days.length > 62;
+	const wib = (d) => new Date(new Date(d).getTime() + 7 * H).toISOString();
+	const bucket = (d) => {
+		const s = wib(d);
+		if (hourly) return s.slice(11, 13);
+		if (!weekly) return s.slice(0, 10);
+		const t = new Date(`${s.slice(0, 10)}T00:00:00Z`);
+		return new Date(t.getTime() - ((t.getUTCDay() + 6) % 7) * 24 * H).toISOString().slice(0, 10);
+	};
+	const qs = new URLSearchParams({ from, to });
+	if (campaign) qs.set('campaign', campaign);
+	for (const p of platforms) qs.append('platform', p);
+	const found = await qualityByBucket(new URL(`http://x/?${qs}`), bucket);
+	const qDays = weekly ? [...new Set(days.map((d) => bucket(`${d}T12:00:00+07:00`)))] : days;
+	const quality = qDays.map((d) => ({ day: d, ...(found.get(d) ?? { total: 0, flagged: 0, issues: {} }) }));
+
+	return { hourly, days, trend, perPlatform, heat, viewBuckets: VIEW_BUCKETS, views, weekly, quality };
 }

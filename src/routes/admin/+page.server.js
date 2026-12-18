@@ -1,10 +1,10 @@
 import { parseRange } from '#lib/server/dates.js';
-import { adminStats, campaignStats } from '#lib/server/stats.js';
+import { adminStats, campaignStats, engagementStats } from '#lib/server/stats.js';
 import { parsePlatforms } from '#lib/constants.js';
 import { listCampaigns } from '#lib/server/campaigns.js';
 
 // ?tab= bagian halaman statistik
-const TABS = ['ringkasan', 'pengguna', 'waktu', 'kampanye'];
+const TABS = ['ringkasan', 'engagement', 'pengguna', 'waktu', 'kampanye'];
 
 export async function load({ url }) {
 	const range = parseRange(url);
@@ -13,9 +13,10 @@ export async function load({ url }) {
 	const campaigns = await listCampaigns();
 	const rank = ['views', 'likes'].includes(url.searchParams.get('rank')) ? url.searchParams.get('rank') : 'total';
 	const campaign = campaigns.find((c) => c.id === Number(url.searchParams.get('campaign')))?.id ?? null;
-	const [stats, cstats] = await Promise.all([
+	const [stats, cstats, estats] = await Promise.all([
 		adminStats({ ...range, platforms, campaign, rank }),
-		tab === 'kampanye' ? campaignStats({ ...range, platforms }) : null
+		tab === 'kampanye' ? campaignStats({ ...range, platforms }) : null,
+		tab === 'engagement' ? engagementStats({ ...range, platforms, campaign }) : null
 	]);
-	return { range: { from: range.from, to: range.to, days: range.days }, tab, platforms, campaign, campaigns, stats, cstats, rank, query: url.search };
+	return { range: { from: range.from, to: range.to, days: range.days }, tab, platforms, campaign, campaigns, stats, cstats, estats, rank, query: url.search };
 }

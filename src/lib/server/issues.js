@@ -20,14 +20,13 @@ function cachedGroups(rows) {
 	return lastGroups.value;
 }
 
-/** Satu halaman rekap yang perlu diperiksa menurut filter URL; ?issue= membatasi ke satu alasan, ?reason= ke penyebab postingan hilang, ?scope= ke cakupan kelompok caption */
+/**
+ * Semua rekap yang lolos filter URL beserta alasan perlu diperiksa (kunci RECAP_ISSUES).
+ * Hasil: { f, rows, repeats, groups, found: Map id → alasan[], weak: Map id → caption lemah }
+ */
 // ponytail: semua rekap dalam rentang dinilai ulang tiap permintaan; simpan hasilnya di tabel bila rekap sudah ratusan ribu
-export async function reviewRecaps(url) {
+async function flagRecaps(url) {
 	const { f, where } = recapFilters(url, { defaultDays: DEFAULT_DAYS });
-	const issue = url.searchParams.get('issue') in RECAP_ISSUES ? url.searchParams.get('issue') : null;
-	const reason = issue === 'gone' && url.searchParams.get('reason') in GONE_REASONS ? url.searchParams.get('reason') : null;
-	const groupKey = { samecap: 'same', nearcap: 'near' }[issue] ?? null;
-	const scope = groupKey && url.searchParams.get('scope') in CAPTION_SCOPES ? url.searchParams.get('scope') : null;
 	const [rows, all, captions] = await Promise.all([
 		recapBase({
 			id: recaps.id,
@@ -65,9 +64,6 @@ export async function reviewRecaps(url) {
 	const same = flaggedIds(groups.same);
 	const near = flaggedIds(groups.near);
 	const found = new Map();
-	const counts = Object.fromEntries(Object.keys(RECAP_ISSUES).map((k) => [k, 0]));
-	const reasons = {};
-	const reasonOf = new Map();
 	const weak = new Map();
 	for (const r of rows) {
 		const issues = recapIssues(r, repeats.has(r.id));
@@ -78,6 +74,22 @@ export async function reviewRecaps(url) {
 			weak.set(r.id, r.caption);
 		}
 		if (issues.length) found.set(r.id, issues);
+	}
+	return { f, rows, repeats, groups, found, weak };
+}
+
+/** Satu halaman rekap yang perlu diperiksa menurut filter URL; ?issue= membatasi ke satu alasan, ?reason= ke penyebab postingan hilang, ?scope= ke cakupan kelompok caption */
+export async function reviewRecaps(url) {
+	const issue = url.searchParams.get('issue') in RECAP_ISSUES ? url.searchParams.get('issue') : null;
+	const reason = issue === 'gone' && url.searchParams.get('reason') in GONE_REASONS ? url.searchParams.get('reason') : null;
+	const groupKey = { samecap: 'same', nearcap: 'near' }[issue] ?? null;
+	const scope = groupKey && url.searchParams.get('scope') in CAPTION_SCOPES ? url.searchParams.get('scope') : null;
+	const { f, rows, repeats, groups, found, weak } = await flagRecaps(url);
+	const counts = Object.fromEntries(Object.keys(RECAP_ISSUES).map((k) => [k, 0]));
+	const reasons = {};
+	const reasonOf = new Map();
+	for (const r of rows) {
+		const issues = found.get(r.id) ?? [];
 		for (const k of issues) counts[k]++;
 		if (issues.includes('gone')) {
 			reasonOf.set(r.id, r.reason ?? 'unknown');
@@ -103,4 +115,24 @@ export async function reviewRecaps(url) {
 		});
 	}
 	return { f, issue, reason, counts, reasons, caption, suspended: suspendedAccounts(rows), checked: rows.length, flagged: found.size, sort: { key: sort.key, dir: sort.dir }, list };
+}
+
+/**
+ * Kualitas rekap per periode untuk Statistik: jumlah rekap & yang ditandai Analisis per bucket waktu (WIB).
+ * bucket(postedAt) → kunci bucket. Hasil: Map kunci → { total, flagged, issues: { kunci RECAP_ISSUES: n } }
+ */
+export async function qualityByBucket(url, bucket) {
+	const { rows, found } = await flagRecaps(url);
+	const out = new Map();
+	for (const r of rows) {
+		const k = bucket(r.postedAt);
+		const b = out.get(k) ?? { total: 0, flagged: 0, issues: {} };
+		out.set(k, b);
+		b.total++;
+		const issues = found.get(r.id);
+		if (!issues) continue;
+		b.flagged++;
+		for (const i of issues) b.issues[i] = (b.issues[i] ?? 0) + 1;
+	}
+	return out;
 }

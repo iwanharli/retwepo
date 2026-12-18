@@ -5,11 +5,11 @@
 	import RangeFilter from '#lib/components/RangeFilter.svelte';
 	import PlatformIcon from '#lib/components/PlatformIcon.svelte';
 	import Avatar from '#lib/components/Avatar.svelte';
-	import { ChartLine, ChartPie, ChartBarStacked, Trophy, Flame, Grid3x3, ChartColumn, UserPlus, MoonStar, ArrowRight, PartyPopper, Eye, Layers, FileText, Reply, UserCheck, CalendarDays, Gauge, Users, Activity, AtSign, Image, Link2, LayoutDashboard, Clock, Megaphone, Hash, TrendingUp, TrendingDown, BadgeCheck, ShieldCheck, TriangleAlert, X, Heart, Repeat2, MessageCircle } from '@lucide/svelte';
+	import { ChartLine, ChartPie, ChartBarStacked, Trophy, Flame, Grid3x3, ChartColumn, UserPlus, MoonStar, ArrowRight, PartyPopper, Eye, Layers, FileText, Reply, UserCheck, CalendarDays, Gauge, Users, Activity, AtSign, Image, Link2, LayoutDashboard, Clock, Megaphone, Hash, TrendingUp, TrendingDown, BadgeCheck, ShieldCheck, TriangleAlert, X, Heart, Repeat2, MessageCircle, Sparkles, ScanSearch, ChartNoAxesColumn } from '@lucide/svelte';
 	import { page } from '$app/state';
 	import { slide } from 'svelte/transition';
 	import CampaignBadge from '#lib/components/CampaignBadge.svelte';
-	import { PLATFORMS, fmtDate, fmtNum, fmtCompact, ENGAGEMENT_LABEL, adminUserHref, daysAgoWib } from '#lib/constants.js';
+	import { PLATFORMS, RECAP_ISSUES, fmtDate, fmtNum, fmtCompact, ENGAGEMENT_LABEL, adminUserHref, daysAgoWib } from '#lib/constants.js';
 
 	let { data } = $props();
 	const s = $derived(data.stats);
@@ -159,6 +159,7 @@
 	// ---- tab
 	const TABS = [
 		['ringkasan', 'Ringkasan', LayoutDashboard],
+		['engagement', 'Engagement & Kualitas', Sparkles],
 		['pengguna', 'User & Akun', Users],
 		['waktu', 'Waktu', Clock],
 		['kampanye', 'Kampanye', Megaphone]
@@ -183,6 +184,95 @@
 			{ name: 'Panel', type: 'bar', stack: 't', data: s.dailyType.reply, itemStyle: { color: '#38bdf8', borderRadius: [3, 3, 0, 0] } }
 		]
 	});
+
+	// ---- tab Engagement & Kualitas
+	const es = $derived(data.estats);
+	const axisDays = (e) => (e.hourly ? e.days.map((h) => `${h}:00`) : e.days.map(label));
+	const tip = (v) => fmtNum(Math.round(v));
+	const engTrendOption = $derived(
+		es && {
+			tooltip: { trigger: 'axis', valueFormatter: tip },
+			legend: { top: 0, type: 'scroll' },
+			grid: { left: 50, right: 50, top: 64, bottom: 50 },
+			dataZoom: es.days.length > 45 ? [{ type: 'slider', height: 16, bottom: 8 }] : [],
+			xAxis: { type: 'category', data: axisDays(es) },
+			yAxis: [
+				{ type: 'value', name: 'views', axisLabel: { formatter: (v) => fmtCompact(v) } },
+				{ type: 'value', name: 'likes', splitLine: { show: false }, axisLabel: { formatter: (v) => fmtCompact(v) } }
+			],
+			series: [
+				...Object.entries(es.trend.views).map(([p, d]) => ({ name: `Views ${PLATFORMS[p].label}`, type: 'bar', stack: 'v', data: d, itemStyle: { color: PLATFORMS[p].color } })),
+				{ name: 'Likes', type: 'line', yAxisIndex: 1, smooth: true, showSymbol: false, data: es.trend.likes, itemStyle: { color: '#f43f5e' }, lineStyle: { width: 2.5 } }
+			]
+		}
+	);
+	const perPlatformOption = $derived(
+		es && {
+			tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' }, valueFormatter: tip },
+			legend: { top: 0 },
+			grid: { left: 90, right: 30, top: 30, bottom: 20 },
+			xAxis: { type: 'value', axisLabel: { formatter: (v) => fmtCompact(v) } },
+			yAxis: { type: 'category', inverse: true, data: es.perPlatform.map((r) => `${PLATFORMS[r.platform].label}\n${fmtNum(r.n)} rekap`), axisLabel: { lineHeight: 15 } },
+			series: [
+				{ name: 'Rata-rata', type: 'bar', data: es.perPlatform.map((r) => ({ value: r.avg, itemStyle: { color: PLATFORMS[r.platform].color } })), label: { show: true, position: 'right', formatter: (p) => fmtCompact(p.value) }, itemStyle: { borderRadius: [0, 4, 4, 0] } },
+				{ name: 'Median (nilai tengah)', type: 'bar', data: es.perPlatform.map((r) => r.median), itemStyle: { color: '#cbd5e1', borderRadius: [0, 4, 4, 0] }, label: { show: true, position: 'right', formatter: (p) => fmtCompact(p.value), color: '#64748b' } }
+			]
+		}
+	);
+	const viewHeatOption = $derived(
+		es && {
+			tooltip: { formatter: (p) => `${DOW[p.value[1]]} ${String(p.value[0]).padStart(2, '0')}:00 — rata-rata <b>${fmtNum(Math.round(p.value[2]))}</b> views · ${fmtNum(p.value[3])} rekap` },
+			grid: { left: 40, right: 10, top: 10, bottom: 80 },
+			xAxis: { type: 'category', data: [...Array(24).keys()].map((h) => String(h).padStart(2, '0')), splitArea: { show: true } },
+			yAxis: { type: 'category', data: DOW, inverse: true, splitArea: { show: true } },
+			visualMap: {
+				min: 0,
+				// batas atas = persentil 95, supaya satu jam dengan postingan viral tidak membuat jam lain tampak pucat
+				max: Math.max(1, es.heat.map((h) => h.avg).sort((a, b) => a - b)[Math.floor(es.heat.length * 0.95)] ?? 1),
+				orient: 'horizontal',
+				left: 'center',
+				bottom: 0,
+				itemHeight: 120,
+				calculable: true,
+				formatter: (v) => fmtCompact(v),
+				// warna dari rata-rata views (kolom ke-3), bukan jumlah rekap di kolom terakhir
+				dimension: 2,
+				inRange: { color: ['#fff1f2', '#fda4af', '#e11d48', '#881337'] }
+			},
+			series: [{ type: 'heatmap', data: es.heat.map((h) => [h.hour, h.dow - 1, h.avg, h.n]) }]
+		}
+	);
+	const spreadOption = $derived(
+		es && {
+			tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' } },
+			legend: { top: 0, type: 'scroll' },
+			grid: { left: 45, right: 10, top: 64, bottom: 30 },
+			xAxis: { type: 'category', data: es.viewBuckets, name: 'views', nameGap: 8, axisLabel: { interval: 0, fontSize: 11 } },
+			yAxis: { type: 'value', minInterval: 1, name: 'rekap' },
+			series: Object.entries(es.views).map(([p, d]) => ({ name: PLATFORMS[p].label, type: 'bar', stack: 'n', data: d, itemStyle: { color: PLATFORMS[p].color } }))
+		}
+	);
+	const ISSUE_COLORS = { nopost: '#94a3b8', gone: '#f43f5e', repeat: '#f59e0b', comment: '#0ea5e9', username: '#8b5cf6', late: '#64748b', samecap: '#ec4899', nearcap: '#f472b6', weakcap: '#14b8a6' };
+	const qualityOption = $derived(
+		es && {
+			tooltip: { trigger: 'axis' },
+			legend: { top: 0, type: 'scroll' },
+			grid: { left: 45, right: 50, top: 70, bottom: 50 },
+			dataZoom: es.quality.length > 45 ? [{ type: 'slider', height: 16, bottom: 8 }] : [],
+			xAxis: { type: 'category', data: es.quality.map((q) => (es.hourly ? `${q.day}:00` : es.weekly ? `mg ${label(q.day)}` : label(q.day))) },
+			yAxis: [
+				{ type: 'value', minInterval: 1, name: 'tanda' },
+				{ type: 'value', name: '% rekap', max: 100, splitLine: { show: false }, axisLabel: { formatter: '{value}%' } }
+			],
+			series: [
+				...Object.entries(RECAP_ISSUES).map(([k, it]) => ({ name: it.label, type: 'bar', stack: 'i', data: es.quality.map((q) => q.issues[k] ?? 0), itemStyle: { color: ISSUE_COLORS[k] } })),
+				{ name: '% rekap ditandai', type: 'line', yAxisIndex: 1, smooth: true, data: es.quality.map((q) => (q.total ? Math.round((q.flagged / q.total) * 1000) / 10 : null)), itemStyle: { color: '#0f172a' }, lineStyle: { width: 2.5 }, tooltip: { valueFormatter: (v) => (v === null ? '—' : `${v}%`) } }
+			]
+		}
+	);
+	const qualityTotal = $derived(es ? es.quality.reduce((t, q) => [t[0] + q.flagged, t[1] + q.total], [0, 0]) : [0, 0]);
+	// views tercatat (rekap yang punya angka views) vs semua rekap periode ini, untuk keterangan cakupan
+	const viewsCount = $derived(es ? es.perPlatform.reduce((t, r) => t + r.n, 0) : 0);
 
 	// ---- tab Kampanye
 	const CAMP_COLORS = ['#8b5cf6', '#f59e0b', '#14b8a6', '#f43f5e', '#0ea5e9', '#84cc16'];
@@ -726,6 +816,54 @@
 		{/if}
 	</div>
 </div>
+{/if}
+
+{#if data.tab === 'engagement' && es}
+	<p class="mb-4 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs text-slate-500">
+		Angka engagement dibaca berkala dari platform dan baru ada untuk sebagian rekap: <b class="text-slate-700">{fmtNum(viewsCount)} dari {fmtNum(k.total)}</b> rekap periode ini punya angka views. Panel, link profil, postingan yang hilang, dan foto Instagram tidak punya views.
+	</p>
+
+	<div class="card p-0">
+		{@render head(TrendingUp, es.hourly ? 'Pertambahan engagement per jam' : 'Pertambahan engagement harian', `Views (batang, per platform) & likes (garis) yang bertambah tiap ${es.hourly ? 'jam' : 'hari'}, dari riwayat pengambilan`, null, 'bg-brand-50 text-brand-600')}
+		<div class="p-5"><Chart option={engTrendOption} height="340px" /></div>
+		<p class="px-5 pb-4 text-xs text-slate-400">Pengambilan pertama sebuah rekap memuat semua views yang sudah terkumpul sejak diposting, jadi hari awal pemantauan bisa terlihat lebih tinggi.</p>
+	</div>
+
+	<div class="mt-6 grid gap-6 lg:grid-cols-2">
+		<div class="card flex flex-col p-0">
+			{@render head(Eye, 'Views per rekap per platform', 'Rata-rata & median views rekap yang punya angka views', null, 'bg-violet-50 text-violet-600')}
+			{#if es.perPlatform.length}
+				<div class="p-5"><Chart option={perPlatformOption} height="{Math.max(220, es.perPlatform.length * 64 + 50)}px" /></div>
+				<p class="px-5 pb-4 text-xs text-slate-400">Median = nilai tengah. Rata-rata jauh di atas median berarti hasilnya ditopang sedikit postingan yang sangat ramai.</p>
+			{:else}
+				<p class="p-10 text-center text-sm text-slate-500">Belum ada angka views pada periode ini.</p>
+			{/if}
+		</div>
+		<div class="card flex flex-col p-0">
+			{@render head(ChartNoAxesColumn, 'Sebaran views per rekap', 'Jumlah rekap di tiap rentang views', null, 'bg-sky-50 text-sky-600')}
+			{#if viewsCount}
+				<div class="min-h-[300px] flex-1 p-5"><Chart option={spreadOption} height="100%" /></div>
+			{:else}
+				<p class="p-10 text-center text-sm text-slate-500">Belum ada angka views pada periode ini.</p>
+			{/if}
+		</div>
+	</div>
+
+	<div class="card mt-6 p-0">
+		{@render head(Grid3x3, 'Jam posting dengan views tertinggi (WIB)', 'Rata-rata views menurut hari dan jam posting', null, 'bg-rose-50 text-rose-600')}
+		{#if viewsCount}
+			<div class="p-5"><Chart option={viewHeatOption} height="300px" /></div>
+		{:else}
+			<p class="p-10 text-center text-sm text-slate-500">Belum ada angka views pada periode ini.</p>
+		{/if}
+		<p class="px-5 pb-4 text-xs text-slate-400">Postingan yang lebih baru belum sempat mengumpulkan views sebanyak postingan lama; bandingkan untuk periode yang sudah lewat beberapa hari.</p>
+	</div>
+
+	<div class="card mt-6 p-0">
+		{@render head(ScanSearch, es.weekly ? 'Kualitas rekap per minggu' : es.hourly ? 'Kualitas rekap per jam' : 'Kualitas rekap per hari', `Tanda dari halaman Analisis · ${fmtNum(qualityTotal[0])} dari ${fmtNum(qualityTotal[1])} rekap ditandai`, '/admin/analysis', 'bg-amber-50 text-amber-600')}
+		<div class="p-5"><Chart option={qualityOption} height="340px" /></div>
+		<p class="px-5 pb-4 text-xs text-slate-400">Batang = jumlah tanda per jenis (satu rekap bisa punya beberapa tanda). Garis = persentase rekap yang punya minimal satu tanda. Tanda hilang setelah rekapnya dihapus.</p>
+	</div>
 {/if}
 
 {#if data.tab === 'waktu'}

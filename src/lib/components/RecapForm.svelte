@@ -20,7 +20,7 @@
 		TriangleAlert
 	} from '@lucide/svelte';
 	import { untrack, tick } from 'svelte';
-	import { PLATFORMS, checkRecapUrl } from '#lib/constants.js';
+	import { PLATFORMS, checkRecapUrl, fmtDate, lockedBefore } from '#lib/constants.js';
 	import PlatformIcon from './PlatformIcon.svelte';
 	import DuplicateNotice from './DuplicateNotice.svelte';
 	import { Copy } from '@lucide/svelte';
@@ -269,7 +269,7 @@
 							<CalendarClock class="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-slate-400" />
 							<input class="input pl-9" id="pa" name="postedAt" type="datetime-local" required bind:value={postedAt} />
 						</div>
-						<p class="hint">Default: sekarang. Ubah jika mencatat postingan lama.</p>
+						<p class="hint">Default: sekarang. Ubah jika mencatat postingan lama (paling awal {fmtDate(lockedBefore())}).</p>
 					</div>
 					<div>
 						<label class="label" for="note">Catatan <span class="font-normal text-slate-400">· opsional</span></label>

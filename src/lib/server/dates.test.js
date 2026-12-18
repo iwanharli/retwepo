@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { parseClock, clockValue, parsePostedAt, sameMinute } from './dates.js';
+import { lockedBefore, isRecapLocked } from '../constants.js';
 
 test('parsePostedAt: datetime-local WIB → Date, kosong/tidak valid → null', () => {
 	assert.equal(parsePostedAt('2026-08-17T12:01')?.toISOString(), '2026-08-17T05:01:00.000Z');
@@ -33,4 +34,14 @@ test('parseClock: HH:MM dan jam bulat → menit', () => {
 
 test('parseClock: tidak valid → null', () => {
 	for (const v of [null, '', '24:00', '12:60', 'ab', '8:5', '-1']) assert.equal(parseClock(v), null);
+});
+
+test('lockedBefore: bulan lalu terkunci mulai tanggal RECAP_LOCK_DAY (WIB)', () => {
+	const at = (s) => lockedBefore(new Date(s)).toISOString();
+	assert.equal(at('2026-12-18T10:00:00+07:00'), '2026-11-30T17:00:00.000Z'); // 1 Des WIB
+	assert.equal(at('2026-12-04T23:59:00+07:00'), '2026-10-31T17:00:00.000Z'); // 1 Nov WIB, November masih terbuka
+	assert.equal(at('2026-12-05T00:00:00+07:00'), '2026-11-30T17:00:00.000Z');
+	assert.equal(at('2027-01-02T08:00:00+07:00'), '2026-11-30T17:00:00.000Z'); // lintas tahun
+	assert.equal(isRecapLocked('2026-11-30T23:59:00+07:00', new Date('2026-12-05T00:00:00+07:00')), true);
+	assert.equal(isRecapLocked('2026-12-01T00:00:00+07:00', new Date('2026-12-05T00:00:00+07:00')), false);
 });

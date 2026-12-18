@@ -9,6 +9,7 @@
 	import PlatformTag from '#lib/components/PlatformTag.svelte';
 	import ProfileLink from '#lib/components/ProfileLink.svelte';
 	import RecapCard from '#lib/components/RecapCard.svelte';
+	import RecapDrawer from '#lib/components/RecapDrawer.svelte';
 	import RangeFilter from '#lib/components/RangeFilter.svelte';
 	import Pagination from '#lib/components/Pagination.svelte';
 	import Flash from '#lib/components/Flash.svelte';
@@ -195,9 +196,11 @@
 	<a href="/admin/recaps?user={u.id}" class="text-sm text-indigo-600 hover:underline">Filter di galeri →</a>
 </div>
 {#if data.recent.rows.length}
-	<div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-		{#each data.recent.rows as r (r.id)}<RecapCard {r} href="/admin/recaps/{r.id}" />{/each}
-	</div>
+	<RecapDrawer detailBase="/admin/recaps" showOwner>
+		<div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+			{#each data.recent.rows as r (r.id)}<RecapCard {r} href="/admin/recaps/{r.id}" />{/each}
+		</div>
+	</RecapDrawer>
 	<Pagination current={data.recent.page} total={data.recent.total} perPage={data.recent.perPage} />
 {:else}
 	<div class="card text-center text-sm text-slate-500">Belum ada rekap.</div>

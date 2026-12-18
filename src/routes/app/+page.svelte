@@ -17,6 +17,8 @@
 	import RangeFilter from '#lib/components/RangeFilter.svelte';
 	import Chart from '#lib/components/Chart.svelte';
 	import RecapCard from '#lib/components/RecapCard.svelte';
+	import RecapDrawer from '#lib/components/RecapDrawer.svelte';
+	import RecapEditButton from '#lib/components/RecapEditButton.svelte';
 	import PlatformIcon from '#lib/components/PlatformIcon.svelte';
 	import Badge from '#lib/components/Badge.svelte';
 	import EmptyState from '#lib/components/EmptyState.svelte';
@@ -273,9 +275,12 @@
 		<a href="/app/recaps" class="btn btn-ghost btn-sm">Lihat semua <ArrowRight /></a>
 	</div>
 	{#if data.recent.length}
-		<div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4 lg:gap-6">
-			{#each data.recent as r (r.id)}<RecapCard {r} href="/app/recaps/{r.id}" />{/each}
-		</div>
+		<RecapDrawer detailBase="/app/recaps" actions={editAction}>
+			<div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4 lg:gap-6">
+				{#each data.recent as r (r.id)}<RecapCard {r} href="/app/recaps/{r.id}" />{/each}
+			</div>
+		</RecapDrawer>
+		{#snippet editAction(r)}{#if !r.deletedAt}<RecapEditButton {r} label="Edit rekap" />{/if}{/snippet}
 	{:else}
 		<EmptyState icon={Inbox} title="Belum ada rekap" description="Rekap postingan atau panel pertama Anda akan muncul di sini.">
 			<a href="/app/recaps/new" class="btn btn-primary"><Plus /> Buat rekap pertama</a>

@@ -65,6 +65,18 @@ export function fmtNum(n) {
 /** Batas baris export detail rekap; lebih dari ini ditolak (bukan dipotong) agar data pembayaran tidak kurang diam-diam */
 export const EXPORT_MAX_ROWS = 100000;
 
+/** Rekap bulan lalu dikunci (tidak bisa diedit / dibuat user) mulai tanggal ini bulan berjalan, WIB */
+export const RECAP_LOCK_DAY = 5;
+
+/** Awal periode yang masih terbuka (00:00 WIB tanggal 1); posting sebelumnya terkunci */
+export function lockedBefore(now = new Date()) {
+	const [y, m, d] = new Intl.DateTimeFormat('en-CA', { timeZone: TZ }).format(now).split('-').map(Number);
+	const first = new Date(Date.UTC(y, m - 1 - (d < RECAP_LOCK_DAY ? 1 : 0), 1)).toISOString().slice(0, 10);
+	return new Date(`${first}T00:00:00+07:00`);
+}
+
+export const isRecapLocked = (postedAt, now = new Date()) => new Date(postedAt) < lockedBefore(now);
+
 /** Kolom yang bisa dipilih saat export rekap (mode detail) */
 export const EXPORT_COLUMNS = [
 	{ key: 'posted_at', label: 'Waktu posting', default: true },

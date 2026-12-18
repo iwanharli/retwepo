@@ -1,7 +1,7 @@
 import { and, eq } from 'drizzle-orm';
 import { db } from './db/index.js';
 import { socialAccounts, campaigns } from './db/schema.js';
-import { urlKey, checkRecapUrl, cleanRecapUrl } from '#lib/constants.js';
+import { urlKey, checkRecapUrl, cleanRecapUrl, isRecapLocked, lockedBefore, fmtDate } from '#lib/constants.js';
 import { parsePostedAt } from './dates.js';
 
 function cleanUrl(v) {
@@ -50,6 +50,7 @@ export async function parseRecapForm(form, user, { hasExistingShot = false, curr
 	const postedAt = parsePostedAt(postedRaw);
 	if (!postedAt) return { error: 'Isi tanggal & jam posting dengan benar' };
 	if (postedAt.getTime() > Date.now() + 5 * 60000) return { error: 'Tanggal posting tidak boleh di masa depan' };
+	if (isRecapLocked(postedAt)) return { error: `Periode sebelum ${fmtDate(lockedBefore())} sudah ditutup untuk pembayaran — tanggal posting harus sejak tanggal itu` };
 
 	return { values: { socialAccountId: account.id, campaignId: campaign.id, type, url, urlKey: urlKey(url), targetUrl, note, postedAt }, file, account };
 }

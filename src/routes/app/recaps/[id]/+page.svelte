@@ -1,5 +1,5 @@
 <script>
-	import { SquarePen } from '@lucide/svelte';
+	import RecapEditButton from '#lib/components/RecapEditButton.svelte';
 	import RecapDetail from '#lib/components/RecapDetail.svelte';
 	let { data } = $props();
 </script>
@@ -8,6 +8,6 @@
 
 <RecapDetail r={data.r} history={data.history} backHref="/app/recaps" backLabel="Riwayat rekap">
 	{#snippet actions()}
-		{#if !data.r.deletedAt}<a href="/app/recaps/{data.r.id}/edit" class="btn btn-soft-brand"><SquarePen /> Edit rekap</a>{/if}
+		{#if !data.r.deletedAt}<RecapEditButton r={data.r} label="Edit rekap" size="" />{/if}
 	{/snippet}
 </RecapDetail>

@@ -95,9 +95,9 @@
 	<!-- Informasi -->
 	<aside class="space-y-6 {compact ? '' : 'xl:col-span-2'}">
 		<section class="card p-0">
-			<div class="flex items-center gap-4 border-b border-slate-100 p-5">
+			<div class="flex flex-wrap items-center gap-4 border-b border-slate-100 p-5">
 				<PlatformIcon platform={r.platform} size={48} class="rounded-xl" />
-				<div class="min-w-0 flex-1">
+				<div class="min-w-40 flex-1">
 					<a href={p.profile(r.username)} target="_blank" rel="noopener" class="flex items-center gap-1.5 text-lg font-semibold hover:text-brand-600">
 						<span class="truncate">@{r.username}</span><ExternalLink class="size-4 shrink-0 text-slate-400" />
 					</a>
@@ -106,7 +106,7 @@
 						{#if r.accountStatus && r.accountStatus !== 'approved'}<Badge cls={ACCOUNT_STATUS[r.accountStatus].cls}>akun {ACCOUNT_STATUS[r.accountStatus].label.toLowerCase()}</Badge>{/if}
 					</div>
 				</div>
-				<div class="flex flex-col items-end gap-1.5">
+				<div class="flex flex-col items-end gap-1.5 max-sm:w-full max-sm:items-start">
 					<span class="flex items-center gap-1.5"><CampaignBadge name={r.campaign} /><TypeBadge type={r.type} /></span>
 					<DuplicateBadge count={r.dupCount} />
 				</div>

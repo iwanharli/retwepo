@@ -9,6 +9,7 @@ import { findDuplicates } from '#lib/server/duplicates.js';
 import { listCampaigns } from '#lib/server/campaigns.js';
 import { suggestUsernameUpdate } from '#lib/server/username-hint.js';
 import { sameMinute } from '#lib/server/dates.js';
+import { isRecapLocked } from '#lib/constants.js';
 
 async function ownRecap(id, userId) {
 	const [r] = await db
@@ -16,8 +17,8 @@ async function ownRecap(id, userId) {
 		.from(recaps)
 		.where(and(eq(recaps.id, Number(id) || 0), eq(recaps.userId, userId)));
 	if (!r) error(404, 'Rekap tidak ditemukan');
-	// rekap yang dihapus admin tidak bisa diedit
-	if (r.deletedAt) redirect(303, `/app/recaps/${r.id}`);
+	// rekap yang dihapus admin / periodenya sudah ditutup tidak bisa diedit
+	if (r.deletedAt || isRecapLocked(r.postedAt)) redirect(303, `/app/recaps/${r.id}`);
 	return r;
 }
 

@@ -12,6 +12,7 @@
 	import Chart from '#lib/components/Chart.svelte';
 	import RangeFilter from '#lib/components/RangeFilter.svelte';
 	import RecapCard from '#lib/components/RecapCard.svelte';
+	import RecapDrawer from '#lib/components/RecapDrawer.svelte';
 	import Pagination from '#lib/components/Pagination.svelte';
 	import ActionDialog from '#lib/components/ActionDialog.svelte';
 	import EmptyState from '#lib/components/EmptyState.svelte';
@@ -160,9 +161,11 @@
 	<a href="/admin/recaps?q={encodeURIComponent(a.username)}&from=&to=" class="btn btn-ghost btn-sm"><Images /> Buka di Semua Rekap</a>
 </div>
 {#if data.recent.rows.length}
-	<div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 lg:gap-6 2xl:grid-cols-4">
-		{#each data.recent.rows as r (r.id)}<RecapCard {r} href="/admin/recaps/{r.id}" />{/each}
-	</div>
+	<RecapDrawer detailBase="/admin/recaps" showOwner>
+		<div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 lg:gap-6 2xl:grid-cols-4">
+			{#each data.recent.rows as r (r.id)}<RecapCard {r} href="/admin/recaps/{r.id}" />{/each}
+		</div>
+	</RecapDrawer>
 	<Pagination current={data.recent.page} total={data.recent.total} perPage={data.recent.perPage} />
 {:else}
 	<EmptyState icon={Images} title="Belum ada rekap" description="Akun ini belum pernah dipakai untuk merekap." />

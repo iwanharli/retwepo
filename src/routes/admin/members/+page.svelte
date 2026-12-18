@@ -1,6 +1,6 @@
 <script>
 	import { Users, SearchX, Eye } from '@lucide/svelte';
-	import { USER_STATUS, fmtDate, fmtNum, daysAgoWib, daysAgoLabel } from '#lib/constants.js';
+	import { PLATFORMS, PLATFORM_KEYS, USER_STATUS, fmtDate, fmtNum, fmtCompact, daysAgoWib, daysAgoLabel } from '#lib/constants.js';
 	import Badge from '#lib/components/Badge.svelte';
 	import Avatar from '#lib/components/Avatar.svelte';
 	import PlatformIcon from '#lib/components/PlatformIcon.svelte';
@@ -16,6 +16,9 @@
 
 	// tab Aktif: semua statusnya sama, kolom Status tidak perlu
 	const showStatus = $derived(data.f.status !== 'approved');
+	// akun aktif dikelompokkan per platform: tinggi baris tetap walau akunnya puluhan
+	const byPlatform = (accounts) =>
+		PLATFORM_KEYS.map((key) => ({ key, names: (accounts ?? []).filter((a) => a.status === 'approved' && a.platform === key).map((a) => `@${a.username}`) })).filter((g) => g.names.length);
 </script>
 
 <svelte:head><title>User Terverifikasi · Admin Retwepo</title></svelte:head>
@@ -36,15 +39,16 @@
 
 {#if data.rows.length}
 	<div class="card overflow-x-auto p-0">
-		<table class="table table-cards table-compact {showStatus ? 'md:min-w-[1000px]' : 'md:min-w-[860px]'}">
+		<table class="table table-cards table-compact {showStatus ? 'md:min-w-[1080px]' : 'md:min-w-[900px]'}">
 			<thead>
 				<tr>
 					<SortTh key="name" label="User" sort={data.f.sort} />
 					<SortTh key="ewallet" label="E-wallet" sort={data.f.sort} class="w-36" />
-					<SortTh key="accounts" label="Akun aktif" sort={data.f.sort} defaultDir="desc" class="hidden w-34 {showStatus ? '2xl:table-cell' : 'min-[1400px]:table-cell'}" />
+					<SortTh key="accounts" label="Akun aktif" sort={data.f.sort} defaultDir="desc" class="hidden w-48 {showStatus ? 'min-[1800px]:table-cell' : 'min-[1440px]:table-cell'}" />
 					<SortTh key="today" label="Hari ini" sort={data.f.sort} defaultDir="desc" align="right" class="w-24 whitespace-nowrap" />
-					<SortTh key="week" label="7 hari" sort={data.f.sort} defaultDir="desc" align="right" class="hidden w-20 whitespace-nowrap {showStatus ? '2xl:table-cell' : 'xl:table-cell'}" />
+					<SortTh key="week" label="7 hari" sort={data.f.sort} defaultDir="desc" align="right" class="hidden w-20 whitespace-nowrap {showStatus ? 'min-[1800px]:table-cell' : '2xl:table-cell'}" />
 					<SortTh key="month" label="30 hari" sort={data.f.sort} defaultDir="desc" align="right" class="w-22 whitespace-nowrap" />
+					<SortTh key="views" label="Views" sort={data.f.sort} defaultDir="desc" align="right" class="w-22 whitespace-nowrap" />
 					<SortTh key="active" label="Hari aktif" sort={data.f.sort} defaultDir="desc" class="w-32 whitespace-nowrap" />
 					<SortTh key="last" label="Terakhir" sort={data.f.sort} defaultDir="desc" class="w-28 whitespace-nowrap" />
 					{#if showStatus}<SortTh key="status" label="Status" sort={data.f.sort} class="w-38" />{/if}
@@ -54,7 +58,6 @@
 			<tbody>
 				{#each data.rows as u (u.id)}
 					{@const days = daysAgoWib(u.last_at)}
-					{@const accs = (u.accounts ?? []).filter((a) => a.status === 'approved')}
 					<tr class="hover:bg-slate-50/70">
 						<td data-label="">
 							<a href="/admin/members/{u.id}" class="group flex min-w-0 items-center gap-2.5">
@@ -76,17 +79,20 @@
 								</div>
 							{:else}<span class="text-xs text-slate-400">Belum diisi</span>{/if}
 						</td>
-						<td class="hidden {showStatus ? '2xl:table-cell' : 'min-[1400px]:table-cell'}" data-label="Akun aktif">
-							<div class="flex items-center gap-1">
-								{#each accs.slice(0, 4) as a (a.platform + a.username)}
-									<span title="@{a.username}"><PlatformIcon platform={a.platform} size={20} /></span>
+						<td class="hidden {showStatus ? 'min-[1800px]:table-cell' : 'min-[1440px]:table-cell'}" data-label="Akun aktif">
+							<div class="flex items-center gap-1.5">
+								{#each byPlatform(u.accounts) as g (g.key)}
+									<span class="flex w-5.5 flex-col items-center gap-0.5" title="{g.names.length} akun {PLATFORMS[g.key].label}: {g.names.slice(0, 10).join(', ')}{g.names.length > 10 ? ', …' : ''}">
+										<PlatformIcon platform={g.key} size={20} />
+										{#if g.names.length > 1}<span class="text-[11px] leading-none font-medium text-slate-600">{g.names.length}</span>{/if}
+									</span>
 								{:else}<span class="text-slate-300">—</span>{/each}
-								{#if accs.length > 4}<span class="text-xs text-slate-500" title={accs.slice(4).map((a) => `@${a.username}`).join(', ')}>+{accs.length - 4}</span>{/if}
 							</div>
 						</td>
 						<td class="text-right" data-label="Hari ini">{#if u.today}<span class="font-semibold text-emerald-600">{fmtNum(u.today)}</span>{:else}<span class="text-slate-300">0</span>{/if}</td>
-						<td class="hidden text-right text-slate-600 {showStatus ? '2xl:table-cell' : 'xl:table-cell'}" data-label="7 hari">{fmtNum(u.week)}</td>
+						<td class="hidden text-right text-slate-600 {showStatus ? 'min-[1800px]:table-cell' : '2xl:table-cell'}" data-label="7 hari">{fmtNum(u.week)}</td>
 						<td class="text-right font-semibold" data-label="30 hari">{fmtNum(u.month)}</td>
+						<td class="text-right {u.views === null ? 'text-slate-300' : 'text-slate-700'}" data-label="Views 30 hari" title={u.views === null ? 'Belum ada data views' : `${fmtNum(u.views)} views dari rekap 30 hari terakhir`}>{u.views === null ? '—' : fmtCompact(u.views)}</td>
 						<td data-label="Hari aktif" title="{u.active_days} dari 30 hari terakhir ada rekapnya">
 							<div class="flex items-center gap-2">
 								<span class="h-1.5 w-12 overflow-hidden rounded-full bg-slate-100"><span class="block h-full rounded-full bg-brand-500" style="width:{Math.min(100, (u.active_days / 30) * 100)}%"></span></span>

@@ -2,10 +2,11 @@
 	import { toastResult } from '#lib/toast.svelte.js';
 	import { enhance } from '$app/forms';
 	import { invalidate, invalidateAll } from '$app/navigation';
-	import { USER_STATUS, ACCOUNT_STATUS, fmtDate, fmtNum } from '#lib/constants.js';
+	import { PLATFORMS, PLATFORM_KEYS, USER_STATUS, ACCOUNT_STATUS, fmtDate, fmtNum } from '#lib/constants.js';
 	import Badge from '#lib/components/Badge.svelte';
 	import Stat from '#lib/components/Stat.svelte';
 	import Chart from '#lib/components/Chart.svelte';
+	import PlatformIcon from '#lib/components/PlatformIcon.svelte';
 	import PlatformTag from '#lib/components/PlatformTag.svelte';
 	import ProfileLink from '#lib/components/ProfileLink.svelte';
 	import RecapCard from '#lib/components/RecapCard.svelte';
@@ -22,7 +23,7 @@
 	import EditUserDialog from '#lib/components/EditUserDialog.svelte';
 	import EwalletCheck from '#lib/components/EwalletCheck.svelte';
 	import AccountSummary from '#lib/components/AccountSummary.svelte';
-	import { Check, X, ShieldX, CalendarDays, FileText, Reply, Clock, Layers } from '@lucide/svelte';
+	import { Check, X, ShieldX, CalendarDays, FileText, Reply, Clock, Layers, ChevronDown, ChevronsUpDown, ChevronsDownUp } from '@lucide/svelte';
 
 	let { data, form } = $props();
 	// tujuan klik kartu statistik: Semua Rekap milik user ini
@@ -45,6 +46,23 @@
 			return (x < y ? -1 : 1) * (dir === 'asc' ? 1 : -1);
 		});
 	});
+
+	// akun per platform; terbuka bila akunnya sedikit atau ada yang menunggu ditinjau, selain itu diringkas
+	const groups = $derived(
+		PLATFORM_KEYS.map((key) => {
+			const list = accounts.filter((a) => a.platform === key);
+			const sum = (k) => list.reduce((n, a) => n + a[k], 0);
+			const last = Math.max(0, ...list.map((a) => (a.last_at ? new Date(a.last_at).getTime() : 0)));
+			return {
+				key, list, inRange: sum('in_range'), total: sum('total'), lastAt: last ? new Date(last) : null,
+				counts: Object.keys(ACCOUNT_STATUS).map((k) => [k, list.filter((a) => a.status === k).length]).filter(([, n]) => n)
+			};
+		}).filter((g) => g.list.length)
+	);
+	let toggled = $state({}); // pilihan admin per platform; tanpa pilihan = keadaan awal
+	const isOpen = (g) => toggled[g.key] ?? (accounts.length <= 6 || g.list.some((a) => a.status === 'pending'));
+	const allOpen = $derived(groups.every(isOpen));
+	const toggleAll = () => (toggled = Object.fromEntries(groups.map((g) => [g.key, !allOpen])));
 
 	const after = () => async ({ update }) => {
 		await update();
@@ -118,82 +136,14 @@
 	ditinjau {fmtDate(u.reviewedAt, true)}{data.reviewer ? ` oleh ${data.reviewer}` : ''}
 </div>
 
-<div class="card mb-6 overflow-x-auto p-0">
-	<div class="flex items-center justify-between gap-3 px-5 pt-4">
-		<div class="font-semibold">Akun media sosial</div>
-		{#if u.status === 'approved'}<AddAccountDialog user={{ ...u, accounts: st.perAccount.filter((a) => a.status === 'approved') }} triggerClass="btn btn-soft-brand btn-sm" />{/if}
-	</div>
-	<table class="table table-cards mt-2">
-		<thead>
-			<tr>
-				<SortTh key="username" label="Akun" sort={accSort} onsort={sortAccounts} />
-				<SortTh key="status" label="Status" sort={accSort} onsort={sortAccounts} class="w-36" />
-				<SortTh key="in_range" label="Rekap (periode / total)" sort={accSort} onsort={sortAccounts} defaultDir="desc" align="right" class="w-48" />
-				<SortTh key="last_at" label="Terakhir" sort={accSort} onsort={sortAccounts} defaultDir="desc" class="w-36" />
-				<SortTh key="created_at" label="Diajukan" sort={accSort} onsort={sortAccounts} defaultDir="desc" class="w-36" />
-				<th class="w-80"></th>
-			</tr>
-		</thead>
-		<tbody>
-			{#each accounts as a (a.id)}
-				<tr>
-					<td data-label=""><div class="flex items-center gap-1"><a href="/admin/social/{a.id}" class="min-w-0 hover:underline"><PlatformTag platform={a.platform} username={a.username} /></a><ProfileLink platform={a.platform} username={a.username} icon /></div></td>
-					<td data-label="Status">
-						<Badge cls={ACCOUNT_STATUS[a.status].cls}>{ACCOUNT_STATUS[a.status].label}</Badge>
-						{#if a.status_note}<div class="text-xs text-slate-500">{a.status_note}</div>{/if}
-					</td>
-					<td class="text-right" data-label="Rekap (periode / total)">{fmtNum(a.in_range)} / {fmtNum(a.total)}</td>
-					<td class="text-slate-500" data-label="Terakhir">{fmtDate(a.last_at)}</td>
-					<td class="text-slate-500" data-label="Diajukan">{fmtDate(a.created_at)}</td>
-					<td class="text-right" data-cell="actions">
-						<div class="flex flex-wrap justify-end gap-1.5">
-							<ProfileLink platform={a.platform} username={a.username} />
-							{#if a.status !== 'approved'}
-								<form method="POST" action="?/approveAccount" use:enhance={approved}>
-									<input type="hidden" name="id" value={a.id} /><button class="btn btn-success btn-sm" aria-label="Setujui akun" title="Setujui akun"><Check /></button>
-								</form>
-							{/if}
-							{#if a.status !== 'rejected'}
-								<ActionDialog
-									action="rejectAccount"
-									fields={{ id: a.id }}
-									tone="danger"
-									icon={ShieldX}
-									title={a.status === 'approved' ? 'Cabut verifikasi akun?' : 'Tolak akun ini?'}
-									description="Pemilik akun akan melihat alasan ini. Username yang ditolak bisa didaftarkan ulang."
-									confirmLabel={a.status === 'approved' ? 'Cabut verifikasi' : 'Tolak akun'}
-									note={{ label: 'Alasan', presets: ['Username tidak ditemukan', 'Akun bukan milik user ini', 'Akun sudah tidak dipakai'], hint: 'Ditampilkan kepada pemilik akun.' , required: true }}
-									triggerClass="btn btn-soft-danger btn-sm"
-									triggerLabel="Tolak akun"
-								>
-									{#snippet trigger()}<X />{/snippet}
-									<AccountSummary accounts={[a]} />
-								</ActionDialog>
-							{/if}
-						</div>
-					</td>
-				</tr>
-			{/each}
-		</tbody>
-	</table>
-</div>
-
-<h2 class="mb-3 text-lg font-semibold">Aktivitas</h2>
-<RangeFilter from={data.range.from} to={data.range.to} />
-
-<div class="grid grid-cols-2 gap-4 lg:grid-cols-5">
-	<Stat label="Rekap periode" href={recapsHref()} desc="Rekap pada rentang tanggal terpilih" value={st.summary.in_range} icon={CalendarDays} tone="brand" hint="{data.range.days} hari" />
-	<Stat label="Postingan" href={recapsHref({ type: 'post' })} desc="Konten yang diunggah sendiri" value={st.summary.posts} icon={FileText} tone="violet" />
-	<Stat label="Panel" href={recapsHref({ type: 'reply' })} desc="Reply, like, retweet & share" value={st.summary.replies} icon={Reply} tone="sky" />
-	<Stat label="Hari aktif" href={recapsHref()} desc="Hari dengan minimal 1 rekap" value="{st.summary.active_days} / {data.range.days}" icon={Clock} tone="emerald" />
-	<Stat label="Total semua" href={recapsHref({}, true)} desc="Seluruh rekap user ini" value={st.summary.total} hint="pertama {fmtDate(st.summary.first_at)}" icon={Layers} tone="amber" />
-</div>
-
-<div class="mt-6"><EngagementSummary e={st.engagement} sub="{data.range.days} hari" goneHref={recapsHref({ evidence: 'gone' })} /></div>
-
-<div class="card mt-6">
-	<Chart option={trend} height="260px" />
-</div>
+<!-- user terverifikasi: aktivitas & engagement dulu; pendaftar: akun yang harus diperiksa dulu -->
+{#if ['approved', 'suspended'].includes(u.status)}
+	{@render activity()}
+	<div class="mt-6">{@render accountList()}</div>
+{:else}
+	{@render accountList()}
+	<div class="mt-6">{@render activity()}</div>
+{/if}
 
 <div class="mt-6 mb-3 flex items-center justify-between">
 	<h2 class="text-lg font-semibold">Rekap</h2>
@@ -209,3 +159,106 @@
 {:else}
 	<div class="card text-center text-sm text-slate-500">Belum ada rekap.</div>
 {/if}
+
+{#snippet accountList()}
+	<div class="card overflow-x-auto p-0">
+		<div class="flex items-center justify-between gap-3 px-5 pt-4">
+			<div class="font-semibold">Akun media sosial <span class="text-sm font-normal text-slate-500">· {fmtNum(accounts.length)} akun</span></div>
+			<div class="flex flex-wrap items-center justify-end gap-1.5">
+				{#if groups.length > 1}
+					<button type="button" class="btn btn-ghost btn-sm" onclick={toggleAll}>{#if allOpen}<ChevronsDownUp /> Tutup semua{:else}<ChevronsUpDown /> Buka semua{/if}</button>
+				{/if}
+				{#if u.status === 'approved'}<AddAccountDialog user={{ ...u, accounts: st.perAccount.filter((a) => a.status === 'approved') }} triggerClass="btn btn-soft-brand btn-sm" />{/if}
+			</div>
+		</div>
+		<table class="table table-cards table-compact mt-2 md:min-w-[920px]">
+			<thead>
+				<tr>
+					<SortTh key="username" label="Akun" sort={accSort} onsort={sortAccounts} />
+					<SortTh key="status" label="Status" sort={accSort} onsort={sortAccounts} class="w-36" />
+					<SortTh key="in_range" label="Rekap (periode / total)" sort={accSort} onsort={sortAccounts} defaultDir="desc" align="right" class="w-48" />
+					<SortTh key="last_at" label="Terakhir" sort={accSort} onsort={sortAccounts} defaultDir="desc" class="w-36" />
+					<SortTh key="created_at" label="Diajukan" sort={accSort} onsort={sortAccounts} defaultDir="desc" class="w-36" />
+					<th class="w-28"></th>
+				</tr>
+			</thead>
+			<tbody>
+				{#each groups as g (g.key)}
+					{@const open = isOpen(g)}
+					<tr class="relative bg-slate-50/70 hover:bg-slate-100/70">
+						<td data-label="">
+							<!-- tombol menutupi seluruh baris -->
+							<button type="button" class="flex items-center gap-2.5 text-left font-medium text-slate-900 after:absolute after:inset-0" aria-expanded={open} onclick={() => (toggled = { ...toggled, [g.key]: !open })}>
+								<ChevronDown class="size-4 shrink-0 text-slate-400 transition-transform {open ? '' : '-rotate-90'}" />
+								<PlatformIcon platform={g.key} size={24} />
+								<span>{PLATFORMS[g.key].label}</span>
+								<span class="rounded-full bg-white px-2 py-0.5 text-xs text-slate-600 ring-1 ring-slate-200">{fmtNum(g.list.length)}</span>
+							</button>
+						</td>
+						<td data-label="Status"><div class="text-xs leading-snug text-slate-600">{g.counts.map(([k, n]) => `${fmtNum(n)} ${ACCOUNT_STATUS[k].label.toLowerCase()}`).join(', ')}</div></td>
+						<td class="text-right font-medium" data-label="Rekap (periode / total)">{fmtNum(g.inRange)} / {fmtNum(g.total)}</td>
+						<td class="text-slate-500" data-label="Terakhir">{fmtDate(g.lastAt)}</td>
+						<td class="max-md:!hidden" colspan="2"></td>
+					</tr>
+					{#each open ? g.list : [] as a (a.id)}
+						<tr>
+							<td data-label=""><div class="flex items-center gap-1 md:pl-6.5"><a href="/admin/social/{a.id}" class="min-w-0 hover:underline"><PlatformTag platform={a.platform} username={a.username} /></a><ProfileLink platform={a.platform} username={a.username} icon /></div></td>
+							<td data-label="Status">
+								<Badge cls={ACCOUNT_STATUS[a.status].cls}>{ACCOUNT_STATUS[a.status].label}</Badge>
+								{#if a.status_note}<div class="text-xs text-slate-500">{a.status_note}</div>{/if}
+							</td>
+							<td class="text-right" data-label="Rekap (periode / total)">{fmtNum(a.in_range)} / {fmtNum(a.total)}</td>
+							<td class="text-slate-500" data-label="Terakhir">{fmtDate(a.last_at)}</td>
+							<td class="text-slate-500" data-label="Diajukan">{fmtDate(a.created_at)}</td>
+							<td class="text-right" data-cell="actions">
+								<div class="flex flex-wrap justify-end gap-1.5">
+										{#if a.status !== 'approved'}
+										<form method="POST" action="?/approveAccount" use:enhance={approved}>
+											<input type="hidden" name="id" value={a.id} /><button class="btn btn-success btn-sm" aria-label="Setujui akun" title="Setujui akun"><Check /></button>
+										</form>
+									{/if}
+									{#if a.status !== 'rejected'}
+										<ActionDialog
+											action="rejectAccount"
+											fields={{ id: a.id }}
+											tone="danger"
+											icon={ShieldX}
+											title={a.status === 'approved' ? 'Cabut verifikasi akun?' : 'Tolak akun ini?'}
+											description="Pemilik akun akan melihat alasan ini. Username yang ditolak bisa didaftarkan ulang."
+											confirmLabel={a.status === 'approved' ? 'Cabut verifikasi' : 'Tolak akun'}
+											note={{ label: 'Alasan', presets: ['Username tidak ditemukan', 'Akun bukan milik user ini', 'Akun sudah tidak dipakai'], hint: 'Ditampilkan kepada pemilik akun.' , required: true }}
+											triggerClass="btn btn-soft-danger btn-sm"
+											triggerLabel="Tolak akun"
+										>
+											{#snippet trigger()}<X />{/snippet}
+											<AccountSummary accounts={[a]} />
+										</ActionDialog>
+									{/if}
+								</div>
+							</td>
+						</tr>
+					{/each}
+				{/each}
+			</tbody>
+		</table>
+	</div>
+{/snippet}
+
+{#snippet activity()}
+	<h2 class="mb-3 text-lg font-semibold">Aktivitas</h2>
+	<RangeFilter from={data.range.from} to={data.range.to} />
+
+	<div class="grid grid-cols-2 gap-4 lg:grid-cols-5">
+		<Stat label="Rekap periode" href={recapsHref()} desc="Rekap pada rentang tanggal terpilih" value={st.summary.in_range} icon={CalendarDays} tone="brand" hint="{data.range.days} hari" />
+		<Stat label="Postingan" href={recapsHref({ type: 'post' })} desc="Konten yang diunggah sendiri" value={st.summary.posts} icon={FileText} tone="violet" />
+		<Stat label="Panel" href={recapsHref({ type: 'reply' })} desc="Reply, like, retweet & share" value={st.summary.replies} icon={Reply} tone="sky" />
+		<Stat label="Hari aktif" href={recapsHref()} desc="Hari dengan minimal 1 rekap" value="{st.summary.active_days} / {data.range.days}" icon={Clock} tone="emerald" />
+		<Stat label="Total semua" href={recapsHref({}, true)} desc="Seluruh rekap user ini" value={st.summary.total} hint="pertama {fmtDate(st.summary.first_at)}" icon={Layers} tone="amber" />
+	</div>
+
+	<div class="mt-6"><EngagementSummary e={st.engagement} sub="{data.range.days} hari" goneHref={recapsHref({ evidence: 'gone' })} /></div>
+
+	<div class="card mt-6">
+		<Chart option={trend} height="260px" />
+	</div>
+{/snippet}

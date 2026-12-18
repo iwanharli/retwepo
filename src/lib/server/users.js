@@ -13,6 +13,7 @@ export const USER_COLUMNS = {
 	today: { expr: sql`today`, dir: 'desc' },
 	week: { expr: sql`week`, dir: 'desc' },
 	month: { expr: sql`month`, dir: 'desc' },
+	views: { expr: sql`views`, dir: 'desc' },
 	active: { expr: sql`active_days`, dir: 'desc' },
 	total: { expr: sql`total`, dir: 'desc' },
 	last: { expr: sql`last_at`, dir: 'desc' },
@@ -84,8 +85,10 @@ export async function listUsers(url, { statuses, defaultStatus = null, defaultSo
 			count(*) FILTER (WHERE posted_at >= ${TODAY}) AS today,
 			count(*) FILTER (WHERE posted_at >= now() - interval '7 days') AS week,
 			count(DISTINCT (posted_at AT TIME ZONE 'Asia/Jakarta')::date) FILTER (WHERE posted_at >= now() - interval '30 days') AS active_days,
+			-- engagement terakhir rekap 30 hari; null = belum ada angka views sama sekali
+			sum(e.views) FILTER (WHERE posted_at >= now() - interval '30 days')::float8 AS views,
 			max(posted_at) AS last_at
-		FROM active_recaps GROUP BY user_id
+		FROM active_recaps LEFT JOIN recap_engagement e ON e.recap_id = active_recaps.id GROUP BY user_id
 	) r ON r.user_id = u.id`;
 	const where = sql`WHERE u.status::text IN (${inStatuses})
 		AND (${status}::text IS NULL OR u.status::text = ${status})
@@ -101,7 +104,7 @@ export async function listUsers(url, { statuses, defaultStatus = null, defaultSo
 				(SELECT json_agg(json_build_object('platform', s.platform, 'username', s.username, 'status', s.status) ORDER BY s.created_at)
 					FROM social_accounts s WHERE s.user_id = u.id) AS accounts,
 				coalesce(r.total, 0)::int AS total, coalesce(r.month, 0)::int AS month, r.last_at,
-				coalesce(r.today, 0)::int AS today, coalesce(r.week, 0)::int AS week, coalesce(r.active_days, 0)::int AS active_days
+				coalesce(r.today, 0)::int AS today, coalesce(r.week, 0)::int AS week, coalesce(r.active_days, 0)::int AS active_days, r.views
 			${from}
 			${where}
 			ORDER BY ${orderSql(USER_COLUMNS, sort)}, u.id DESC

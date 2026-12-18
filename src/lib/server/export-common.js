@@ -14,7 +14,7 @@ export const wib = (d) =>
 export function exportParams(url, columns, allowedStatuses) {
 	const p = url.searchParams;
 	const valid = new Set(columns.map((c) => c.key));
-	let cols = p.getAll('col').filter((c) => valid.has(c));
+	let cols = [...new Set(p.getAll('col'))].filter((c) => valid.has(c));
 	if (!cols.length) cols = columns.filter((c) => c.default).map((c) => c.key);
 	let from = DATE_RE.test(p.get('from') ?? '') ? p.get('from') : null;
 	let to = DATE_RE.test(p.get('to') ?? '') ? p.get('to') : null;

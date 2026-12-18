@@ -30,9 +30,9 @@ export async function GET({ url }) {
 	}
 
 	const valid = new Set(EXPORT_COLUMNS.map((c) => c.key));
-	let cols = p.getAll('col').filter((c) => valid.has(c));
+	// tanpa duplikat: ?col= berulang tidak bisa menggandakan kolom
+	let cols = [...new Set(p.getAll('col'))].filter((c) => valid.has(c));
 	if (!cols.length) cols = EXPORT_COLUMNS.filter((c) => c.default).map((c) => c.key);
-	if (cols.length > 50) error(400);
 
 	const DEF = {
 		id: [['ID'], (r) => [r.id]],

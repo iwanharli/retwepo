@@ -63,6 +63,23 @@ const int = (v) => {
 /** Statistik dari pratinjau fxtwitter (fromFxTwitter().stats) */
 export const xStats = (s) => ({ views: int(s?.views), likes: int(s?.likes), reposts: int(s?.retweets), replies: int(s?.replies) });
 
+/**
+ * Alasan post X tidak bisa dibaca, dari keterangan embed resmi X (tweet-result).
+ * Hasil: kunci GONE_REASONS, 'alive' bila ternyata masih ada, atau null bila tidak ada keterangan.
+ */
+export function xGoneReason(body) {
+	if (body?.__typename === 'Tweet') return 'alive';
+	const t = body?.tombstone?.text?.text ?? '';
+	if (/suspended account/i.test(t)) return 'suspended';
+	if (/deleted by/i.test(t)) return 'deleted';
+	if (/limits who can view/i.test(t)) return 'private';
+	if (/no longer exists/i.test(t)) return 'noaccount';
+	return /age-restricted|adult content|withheld/i.test(t) ? 'restricted' : null;
+}
+
+/** Token yang diminta embed X untuk membaca satu post */
+export const xEmbedToken = (id) => ((Number(id) / 1e15) * Math.PI).toString(36).replace(/(0+|\.)/g, '');
+
 /** Respons YouTube Data API videos.list (part=statistics) → Map id → statistik. Video yang tidak ada/privat tidak ikut. */
 export function youtubeStats(body) {
 	const out = new Map();
@@ -94,7 +111,9 @@ export function tiktokPage(html) {
 	const s = d.itemInfo?.itemStruct?.stats;
 	if (s) return { state: 'ok', stats: { views: int(s.playCount), likes: int(s.diggCount), reposts: int(s.shareCount), replies: int(s.commentCount) } };
 	// 10204 = item doesn't exist; kode lain mis. privat
-	return { state: d.statusCode === 10204 ? 'notfound' : d.statusCode ? 'blocked' : 'error' };
+	if (d.statusCode === 10204) return { state: 'notfound', reason: /exist/i.test(d.statusMsg ?? '') ? 'deleted' : null };
+	// 10216 = video privat, 10222 = akun privat
+	return d.statusCode ? { state: 'blocked', reason: [10216, 10222].includes(d.statusCode) ? 'private' : null } : { state: 'error' };
 }
 
 /** Instagram: embed resmi. views hanya untuk video; embed yang ditolak bisa berarti dihapus, privat, atau embed dimatikan */

@@ -8,7 +8,7 @@
 	<article class="mx-auto max-w-3xl">
 		<a href="/login" class="btn btn-ghost -ml-3 mb-6"><ArrowLeft /> Kembali</a>
 		<div class="mb-8 flex items-center gap-3">
-			<img src="/favicon.svg" alt="" class="size-10" />
+			<img src="/logo.svg" alt="" class="size-10" />
 			<div>
 				<div class="font-semibold">Retwepo</div>
 				<div class="text-xs text-slate-500">Rekap sosial media</div>

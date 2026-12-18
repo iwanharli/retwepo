@@ -1,6 +1,6 @@
 <script>
 	import { Link2, ImageIcon, Minus, SearchX } from '@lucide/svelte';
-	import { fmtDate, fmtCompact, fmtNum } from '#lib/constants.js';
+	import { GONE_REASONS, fmtDate, fmtCompact, fmtNum } from '#lib/constants.js';
 	import PlatformTag from './PlatformTag.svelte';
 	import UrlIssueBadge from './UrlIssueBadge.svelte';
 	import Thumb from './Thumb.svelte';
@@ -59,7 +59,7 @@
 					</td>
 					<td class="hidden max-w-44 truncate text-slate-600 2xl:table-cell" data-label="Catatan">{r.note ?? ''}</td>
 					{#if r.engState === 'notfound'}
-						<td colspan="2" class="text-right" data-label="Engagement"><span class="inline-flex items-center gap-1 text-xs font-medium text-rose-600" title="Postingan tidak ditemukan saat engagement diambil"><SearchX class="size-3.5" /> Tidak ditemukan</span></td>
+						<td colspan="2" class="text-right" data-label="Engagement"><span class="inline-flex items-center gap-1 text-xs font-medium text-rose-600" title={GONE_REASONS[r.engReason ?? 'unknown']?.desc}><SearchX class="size-3.5" /> {r.engReason ? GONE_REASONS[r.engReason]?.label : 'Tidak ditemukan'}</span></td>
 					{:else}
 						{#each [r.views, r.likes] as v, i (i)}
 							<td class="text-right tabular-nums {v === null || v === undefined ? 'text-slate-300' : 'font-medium'}" data-label={i ? 'Likes' : 'Views'} title={v === null || v === undefined ? '' : fmtNum(v)}>{v === null || v === undefined ? '—' : fmtCompact(v)}</td>

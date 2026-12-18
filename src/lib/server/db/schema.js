@@ -227,6 +227,8 @@ export const recapEngagement = pgTable(
 		// URL postingan hasil mengurai link share (vt.tiktok.com, threads.com/share, …); null bila url sudah URL asli
 		postUrl: text('post_url'),
 		state: varchar('state', { length: 12 }).notNull(),
+		// alasan tidak bisa dibaca (kunci GONE_REASONS); null = tidak diketahui
+		reason: varchar('reason', { length: 12 }),
 		views: integer('views'),
 		likes: integer('likes'),
 		reposts: integer('reposts'),

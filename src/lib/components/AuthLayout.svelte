@@ -15,9 +15,7 @@
 		<div class="pointer-events-none absolute inset-0 opacity-[0.05]" style="background-image:radial-gradient(#fff 1px,transparent 1px);background-size:18px 18px"></div>
 
 		<div class="relative flex items-center gap-3">
-			<span class="flex size-11 items-center justify-center rounded-xl bg-gradient-to-br from-brand-400 to-fuchsia-500 shadow-lg shadow-brand-500/40 ring-1 ring-white/20">
-				<svg viewBox="0 0 32 32" class="size-6" aria-hidden="true"><path d="M9 22V10h7a4 4 0 0 1 0 8h-7m7 0 5 4" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round" /></svg>
-			</span>
+			<img src="/logo.svg" alt="" class="size-11 drop-shadow-lg" />
 			<div>
 				<div class="text-lg font-semibold">Retwepo</div>
 				<div class="text-xs text-slate-400">Rekap sosial media</div>
@@ -47,7 +45,7 @@
 		<div class="w-full {wide ? 'max-w-2xl' : 'max-w-md'}">
 			<!-- logo (mobile) -->
 			<div class="mb-8 flex items-center gap-3 lg:hidden">
-				<img src="/favicon.svg" alt="" class="size-10" />
+				<img src="/logo.svg" alt="" class="size-10" />
 				<div>
 					<div class="font-semibold">Retwepo</div>
 					<div class="text-xs text-slate-500">Rekap sosial media</div>

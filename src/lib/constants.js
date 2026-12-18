@@ -16,11 +16,21 @@ export const RECAP_TYPES = { post: 'Postingan', reply: 'Panel' };
 /** Alasan rekap perlu diperiksa (halaman Analisis); aturannya di server/issues-core.js */
 export const RECAP_ISSUES = {
 	nopost: { label: 'Link bukan postingan', desc: 'Mengarah ke profil atau halaman lain' },
-	gone: { label: 'Postingan tidak ditemukan', desc: 'Dihapus, privat, atau URL salah' },
+	gone: { label: 'Postingan tidak ditemukan', desc: 'Dihapus, privat, atau akun ditangguhkan' },
 	repeat: { label: 'Postingan berulang', desc: 'Postingan sama sudah direkap lebih dulu' },
 	comment: { label: 'Link komentar', desc: 'Dicatat Postingan, isinya komentar' },
 	username: { label: 'Username berbeda', desc: 'Username di link bukan akun rekap' },
 	late: { label: 'Terlambat dicatat', desc: 'Lebih dari 3 hari setelah posting' }
+};
+
+/** Alasan postingan tidak ditemukan, dari keterangan platform (lihat xGoneReason di server/engagement-core.js) */
+export const GONE_REASONS = {
+	suspended: { label: 'Akun ditangguhkan', desc: 'Akun pembuat postingan ditangguhkan (suspended) oleh platform' },
+	deleted: { label: 'Dihapus', desc: 'Postingan dihapus atau sudah tidak ada' },
+	private: { label: 'Privat', desc: 'Pemilik membatasi siapa yang bisa melihat' },
+	noaccount: { label: 'Akun tidak ada', desc: 'Akun pembuat postingan sudah tidak ada' },
+	restricted: { label: 'Konten dibatasi', desc: 'Dibatasi platform, mis. konten sensitif' },
+	unknown: { label: 'Belum diketahui', desc: 'Platform tidak memberi keterangan' }
 };
 
 export const USER_STATUS = {
@@ -234,7 +244,7 @@ export const platformOfUrl = (u) => Object.keys(PLATFORM_HOSTS).find((p) => PLAT
 /** Username yang tertera di link (bila formatnya memuat username) */
 function usernameInUrl(u, platform) {
 	const parts = u.pathname.split('/').filter(Boolean);
-	if (platform === 'twitter' && parts[1] === 'status') return parts[0];
+	if (platform === 'twitter' && parts[1] === 'status') return parts[0] === 'i' ? null : parts[0]; // x.com/i/status/… tidak memuat username
 	if ((platform === 'tiktok' || platform === 'threads' || platform === 'youtube') && parts[0]?.startsWith('@')) return parts[0].slice(1);
 	return null;
 }

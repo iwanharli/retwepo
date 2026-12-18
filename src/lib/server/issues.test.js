@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { findRepeats, recapIssues } from './issues-core.js';
+import { findRepeats, recapIssues, suspendedAccounts } from './issues-core.js';
 import { urlKey } from '../constants.js';
 
 const at = '2026-12-10T03:00:00Z';
@@ -41,4 +41,20 @@ test('findRepeats: link share berbeda ke postingan yang sama; rekap pertama tida
 test('urlKey: bentuk alamat Facebook yang berbeda → kunci sama', () => {
 	for (const u of ['https://www.facebook.com/reel/5/?x=1', 'https://m.facebook.com/hal/videos/judul-video/5/', 'https://www.facebook.com/watch/?v=5', 'https://www.facebook.com/hal/posts/5']) assert.equal(urlKey(u), 'facebook.com/5');
 	assert.equal(urlKey('https://www.facebook.com/hal/posts/pfbid0Ab'), 'facebook.com/hal/posts/pfbid0Ab');
+});
+
+test('suspendedAccounts: per akun, akun yang pulih & postingan akun lain tidak ikut', () => {
+	const row = (accountId, username, o) => rec({ accountId, username, url: `https://x.com/${username}/status/1`, state: 'notfound', reason: 'suspended', fetchedAt: '2026-12-10T05:00:00Z', ...o });
+	const ok = (fetchedAt) => ({ state: 'ok', reason: null, fetchedAt });
+	const res = suspendedAccounts([
+		row(1, 'budi'), row(1, 'budi'), row(1, 'budi', ok('2026-12-10T01:00:00Z')),
+		row(2, 'pulih'), row(2, 'pulih', ok('2026-12-10T09:00:00Z')),
+		row(3, 'hapus', { reason: 'deleted' }),
+		row(4, 'panel', { type: 'reply' }), row(5, 'beda', { url: 'https://x.com/lain/status/1' })
+	]);
+	assert.deepEqual(res.map((a) => [a.username, a.lost, a.total]), [['budi', 2, 3]]);
+});
+
+test('recapIssues: x.com/i/status tidak memuat username', () => {
+	assert.deepEqual(recapIssues(rec({ url: 'https://x.com/i/status/1' })), []);
 });

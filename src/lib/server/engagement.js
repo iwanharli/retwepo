@@ -6,7 +6,7 @@ import { db } from './db/index.js';
 import { recapMetrics } from './recaps.js';
 import { tweet, resolveShare } from './media-preview.js';
 import { ENGAGEMENT_PLATFORMS } from '#lib/constants.js';
-import { engagementTarget, nextFetchAt, xStats, youtubeStats, tiktokPage, instagramPage, threadsPage, facebookPage, extraStats, mergeStats, STOP_AFTER_DAYS } from './engagement-core.js';
+import { engagementTarget, nextFetchAt, xStats, xGoneReason, xEmbedToken, youtubeStats, tiktokPage, instagramPage, threadsPage, facebookPage, extraStats, mergeStats, STOP_AFTER_DAYS } from './engagement-core.js';
 
 const BATCH = 300; // rekap X / YouTube per putaran job
 const PAGE_BATCH = 150; // rekap per platform yang dibaca dari halaman publik
@@ -30,7 +30,7 @@ function due(list, limit, id = null) {
 		ORDER BY e.next_at NULLS FIRST, r.posted_at DESC LIMIT ${limit}`);
 }
 
-/** Simpan hasil satu rekap. res: { state, stats? }. ok/notfound/nopost → jadwal normal; selain itu → jadwal mundur */
+/** Simpan hasil satu rekap. res: { state, stats?, reason? }. ok/notfound/nopost → jadwal normal; selain itu → jadwal mundur */
 async function save(r, res) {
 	const good = ['ok', 'notfound', 'nopost'].includes(res.state);
 	const fails = good ? 0 : r.fails + 1;
@@ -40,11 +40,13 @@ async function save(r, res) {
 	const stale = await db.execute(sql`DELETE FROM recap_engagement WHERE recap_id = ${r.id} AND (url <> ${r.url} OR ${res.state === 'nopost'}) RETURNING 1`);
 	if (stale.length) await db.execute(sql`DELETE FROM recap_metrics WHERE recap_id = ${r.id}`);
 	await db.execute(sql`
-		INSERT INTO recap_engagement (recap_id, url, post_url, state, views, likes, reposts, replies, fetched_at, next_at, fails)
-		VALUES (${r.id}, ${r.url}, ${r.postUrl ?? null}, ${res.state}, ${s.views ?? null}, ${s.likes ?? null}, ${s.reposts ?? null}, ${s.replies ?? null}, now(), ${next}::timestamptz, ${fails})
+		INSERT INTO recap_engagement (recap_id, url, post_url, state, reason, views, likes, reposts, replies, fetched_at, next_at, fails)
+		VALUES (${r.id}, ${r.url}, ${r.postUrl ?? null}, ${res.state}, ${res.reason ?? null}, ${s.views ?? null}, ${s.likes ?? null}, ${s.reposts ?? null}, ${s.replies ?? null}, now(), ${next}::timestamptz, ${fails})
 		ON CONFLICT (recap_id) DO UPDATE SET
 			next_at = EXCLUDED.next_at, fails = EXCLUDED.fails, post_url = EXCLUDED.post_url
 			${good ? sql`, state = EXCLUDED.state, fetched_at = now(),
+				-- keterangan platform kadang gagal diambil: alasan terakhir dipertahankan selama postingan masih hilang
+				reason = CASE WHEN EXCLUDED.state = 'notfound' THEN coalesce(EXCLUDED.reason, recap_engagement.reason) END,
 				views = coalesce(EXCLUDED.views, recap_engagement.views), likes = coalesce(EXCLUDED.likes, recap_engagement.likes),
 				reposts = coalesce(EXCLUDED.reposts, recap_engagement.reposts), replies = coalesce(EXCLUDED.replies, recap_engagement.replies)` : sql``}`);
 	if (res.state === 'ok')
@@ -54,7 +56,13 @@ async function save(r, res) {
 
 async function fetchX(id) {
 	const res = await tweet(id).catch(() => ({ state: 'error' }));
-	return res.state === 'ok' ? { state: 'ok', stats: xStats(res.data.stats) } : { state: res.state };
+	if (res.state === 'ok') return { state: 'ok', stats: xStats(res.data.stats) };
+	if (res.state !== 'notfound') return { state: res.state };
+	const reason = await fetch(`https://cdn.syndication.twimg.com/tweet-result?id=${id}&token=${xEmbedToken(id)}&lang=en`, { headers: { 'user-agent': 'retwepo-link-preview' }, signal: AbortSignal.timeout(8000) })
+		.then(async (r) => (r.ok ? xGoneReason(await r.json()) : null))
+		.catch(() => null);
+	// X bilang masih ada padahal fxtwitter tidak menemukannya: coba lagi nanti, jangan dicap hilang
+	return reason === 'alive' ? { state: 'error' } : { state: 'notfound', reason };
 }
 
 /** Instagram, Threads, TikTok. Link share diurai sekali lalu disimpan (r.postUrl) */
@@ -177,7 +185,7 @@ export async function refreshEngagement(id) {
 /** Engagement terakhir + riwayat (untuk grafik) satu rekap */
 export async function getEngagement(id) {
 	const [[latest], history] = await Promise.all([
-		db.execute(sql`SELECT state AS "engState", views, likes, reposts, replies, fetched_at AS "engAt" FROM recap_engagement WHERE recap_id = ${id}`),
+		db.execute(sql`SELECT state AS "engState", reason AS "engReason", views, likes, reposts, replies, fetched_at AS "engAt" FROM recap_engagement WHERE recap_id = ${id}`),
 		recapMetrics(id)
 	]);
 	return { latest: latest ?? null, history };

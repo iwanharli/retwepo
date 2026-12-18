@@ -68,6 +68,24 @@
 		analysis: ScanSearch
 	};
 
+	// warna tiap kelompok menu: judul, garis, kotak ikon, dan item aktif
+	const TONES = {
+		indigo: { text: 'text-indigo-300', line: 'from-indigo-400/40', icon: 'bg-indigo-400/15 text-indigo-300 group-hover:bg-indigo-400/25', active: 'from-indigo-500 to-violet-500 shadow-indigo-500/30' },
+		sky: { text: 'text-sky-300', line: 'from-sky-400/40', icon: 'bg-sky-400/15 text-sky-300 group-hover:bg-sky-400/25', active: 'from-sky-600 to-blue-600 shadow-sky-500/30' },
+		amber: { text: 'text-amber-300', line: 'from-amber-400/40', icon: 'bg-amber-400/15 text-amber-300 group-hover:bg-amber-400/25', active: 'from-amber-600 to-orange-600 shadow-amber-500/30' },
+		pink: { text: 'text-pink-300', line: 'from-pink-400/40', icon: 'bg-pink-400/15 text-pink-300 group-hover:bg-pink-400/25', active: 'from-pink-600 to-fuchsia-600 shadow-pink-500/30' },
+		emerald: { text: 'text-emerald-300', line: 'from-emerald-400/40', icon: 'bg-emerald-400/15 text-emerald-300 group-hover:bg-emerald-400/25', active: 'from-emerald-600 to-teal-600 shadow-emerald-500/30' }
+	};
+	// daftar menu datar → kelompok { section, tone, items }
+	const groups = $derived.by(() => {
+		const out = [];
+		for (const i of nav) {
+			if (i.section) out.push({ ...i, items: [] });
+			else if (!i.cta) out.at(-1).items.push(i);
+		}
+		return out;
+	});
+
 	const cta = $derived(nav.find((i) => i.cta));
 
 	// ---- loading antar halaman: kerangka (skeleton) sesuai halaman tujuan.
@@ -103,26 +121,18 @@
 <div class="flex min-h-screen flex-col transition-[padding] duration-200 {collapsed ? 'lg:pl-[72px]' : 'lg:pl-64'}">
 	<!-- Sidebar -->
 	<aside
-		class="fixed inset-y-0 left-0 z-40 flex w-64 flex-col overflow-hidden [backface-visibility:hidden] isolate will-change-transform bg-gradient-to-b from-slate-950 via-[#12143a] to-[#1e1550] text-slate-300 transition-[transform,width] duration-200 lg:translate-x-0 {open
+		class="fixed inset-y-0 left-0 z-40 flex w-64 flex-col overflow-hidden [backface-visibility:hidden] isolate will-change-transform border-r border-white/5 bg-gradient-to-b from-[#0d1024] to-[#12132e] text-slate-300 transition-[transform,width] duration-200 lg:translate-x-0 {open
 			? 'translate-x-0 shadow-2xl'
 			: '-translate-x-full'} {collapsed ? 'lg:w-[72px]' : ''}"
 		data-collapsed={collapsed}
 	>
-		<!-- efek cahaya dekoratif -->
-		<!-- gradasi radial biasa (tanpa filter blur yang berat saat halaman di-scroll) -->
-		<div class="pointer-events-none absolute -top-40 -left-36 size-96 bg-[radial-gradient(closest-side,rgb(99_102_241/0.28),transparent)]"></div>
-		<div class="pointer-events-none absolute -right-40 -bottom-16 size-96 bg-[radial-gradient(closest-side,rgb(217_70_239/0.16),transparent)]"></div>
-		<div
-			class="pointer-events-none absolute inset-0 opacity-[0.04]"
-			style="background-image:radial-gradient(#fff 1px,transparent 1px);background-size:18px 18px"
-		></div>
+		<!-- cahaya lembut di balik logo: gradasi biasa, tanpa filter blur yang berat saat halaman digulir -->
+		<div class="pointer-events-none absolute -top-40 -left-36 size-96 bg-[radial-gradient(closest-side,rgb(99_102_241/0.3),transparent)]"></div>
 
 		<div class="relative flex h-16 shrink-0 items-center gap-3 px-5 {collapsed ? 'lg:justify-center lg:px-0' : ''}">
-			<span class="flex size-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-brand-400 to-fuchsia-500 shadow-lg shadow-brand-500/40 ring-1 ring-white/20">
-				<svg viewBox="0 0 32 32" class="size-5" aria-hidden="true"><path d="M9 22V10h7a4 4 0 0 1 0 8h-7m7 0 5 4" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round" /></svg>
-			</span>
+			<img src="/logo.svg" alt="" class="size-9 shrink-0" />
 			<div class="leading-tight {collapsed ? 'lg:hidden' : ''}">
-				<div class="text-[15px] font-semibold tracking-tight text-white">Retwepo</div>
+				<div class="text-base font-bold tracking-tight text-white">Retwepo</div>
 				<div class="text-[11px] text-slate-400">Rekap sosial media</div>
 			</div>
 			<button class="ml-auto flex size-9 items-center justify-center rounded-lg text-slate-400 hover:bg-white/10 hover:text-white lg:hidden" onclick={() => (open = false)} aria-label="Tutup menu">
@@ -134,13 +144,14 @@
 
 		<Tooltip.Provider delayDuration={0}>
 			<nav class="relative flex-1 overflow-x-hidden overflow-y-auto px-3 pb-6">
-				{#each nav.filter((i) => !i.cta) as item}
-					{#if item.section}
-						<div class="px-3 pt-6 pb-2.5 text-[11px] font-semibold tracking-[0.12em] whitespace-nowrap text-slate-500 uppercase {collapsed ? 'lg:hidden' : ''}">
-							{item.section}
-						</div>
-						{#if collapsed}<div class="mx-3 my-4 hidden h-px bg-white/10 lg:block"></div>{/if}
-					{:else}
+				{#each groups as g, gi (g.section)}
+					{@const tone = TONES[g.tone]}
+					<div class="flex items-center gap-2.5 px-2 pt-5 pb-1.5 {collapsed ? 'lg:hidden' : ''}">
+						<span class="text-[11px] font-semibold tracking-wide whitespace-nowrap {tone.text}">{g.section}</span>
+						<span class="h-px flex-1 bg-gradient-to-r {tone.line} to-transparent"></span>
+					</div>
+					{#if collapsed}<div class="hidden lg:block {gi ? 'mx-3 my-2.5 h-px bg-white/10' : 'h-3'}"></div>{/if}
+					{#each g.items as item (item.href)}
 						{@const Icon = ICONS[item.icon]}
 						{@const active = current?.href === item.href}
 						<Tooltip.Root disabled={!collapsed}>
@@ -152,24 +163,17 @@
 										onclick={() => (open = false)}
 										aria-current={active ? 'page' : undefined}
 										aria-label={item.label}
-										class="group relative mb-1 flex h-12 items-center gap-3 rounded-xl px-2 text-[15px] font-medium transition-all duration-150 {active
-											? 'bg-gradient-to-r from-brand-500/30 via-brand-500/10 to-transparent text-white ring-1 ring-white/10'
-											: 'text-slate-400 hover:bg-white/[0.06] hover:text-white'} {collapsed ? 'lg:justify-center lg:px-0' : ''}"
+										class="group relative mb-0.5 flex h-10.5 items-center gap-3 rounded-xl px-1.5 text-sm font-medium transition-colors duration-150 {active
+											? `bg-gradient-to-r text-white shadow-lg ${tone.active}`
+											: 'text-slate-300 hover:bg-white/[0.06] hover:text-white'} {collapsed ? 'lg:justify-center lg:px-0' : ''}"
 									>
-										{#if active}
-											<span class="absolute top-2.5 bottom-2.5 -left-3 w-1 rounded-r-full bg-gradient-to-b from-brand-300 to-fuchsia-400 shadow-[0_0_12px_2px] shadow-brand-400/60 {collapsed ? 'lg:hidden' : ''}"></span>
-										{/if}
-										<span
-											class="flex size-8 shrink-0 items-center justify-center rounded-lg transition {active
-												? 'bg-gradient-to-br from-brand-400 to-brand-600 text-white shadow-md shadow-brand-500/50'
-												: 'bg-white/[0.04] text-slate-400 ring-1 ring-white/[0.06] group-hover:bg-white/10 group-hover:text-white'}"
-										>
+										<span class="flex size-8 shrink-0 items-center justify-center rounded-lg transition-colors {active ? 'bg-white/20 text-white' : tone.icon}">
 											<Icon class="size-[18px]" />
 										</span>
 										<span class="flex-1 whitespace-nowrap {collapsed ? 'lg:hidden' : ''}">{item.label}</span>
 										{#if badges[item.href]}
-											<span class="mr-1 rounded-full bg-amber-400 px-2 py-0.5 text-xs font-bold text-amber-950 shadow-sm shadow-amber-400/40 {collapsed ? 'lg:hidden' : ''}">{badges[item.href]}</span>
-											{#if collapsed}<span class="absolute top-1.5 right-2.5 hidden size-2.5 rounded-full bg-amber-400 ring-2 ring-slate-950 lg:block"></span>{/if}
+											<span class="mr-1.5 rounded-full px-2 py-0.5 text-xs font-bold {active ? 'bg-white text-slate-900' : 'bg-amber-400 text-amber-950'} {collapsed ? 'lg:hidden' : ''}">{badges[item.href]}</span>
+											{#if collapsed}<span class="absolute top-1 right-1.5 hidden size-2.5 rounded-full bg-amber-400 ring-2 ring-[#0d1024] lg:block"></span>{/if}
 										{/if}
 									</a>
 								{/snippet}
@@ -180,7 +184,7 @@
 								</Tooltip.Content>
 							</Tooltip.Portal>
 						</Tooltip.Root>
-					{/if}
+					{/each}
 				{/each}
 			</nav>
 

@@ -96,23 +96,15 @@ body::after {
 	z-index: -2;
 	pointer-events: none;
 	transform: translateZ(0);
+	/* urutan: semburat warna · pemudar titik ke bawah (tanpa mask-image yang dihitung ulang tiap scroll) · titik · dasar */
 	background-image:
 		radial-gradient(60rem 32rem at 92% -6%, rgb(99 102 241 / 0.3), transparent 65%),
 		radial-gradient(48rem 30rem at 18% -4%, rgb(217 70 239 / 0.2), transparent 65%),
 		radial-gradient(52rem 34rem at 65% 108%, rgb(56 189 248 / 0.22), transparent 65%),
+		linear-gradient(180deg, rgb(244 244 253 / 0) 0%, rgb(244 244 253 / 0.4) 45%, rgb(241 243 250 / 0.85) 100%),
+		radial-gradient(rgb(79 70 229 / 0.22) 1.2px, transparent 1.2px),
 		linear-gradient(180deg, #f6f5ff 0%, #f1f3fa 100%);
-}
-
-body::before {
-	content: '';
-	position: fixed;
-	inset: 0;
-	z-index: -1;
-	pointer-events: none;
-	transform: translateZ(0);
-	background-image: radial-gradient(rgb(79 70 229 / 0.22) 1.2px, transparent 1.2px);
-	background-size: 22px 22px;
-	mask-image: linear-gradient(180deg, #000 0%, rgb(0 0 0 / 0.6) 45%, rgb(0 0 0 / 0.15) 100%);
+	background-size: auto, auto, auto, auto, 22px 22px, auto;
 }
 
 @layer components {

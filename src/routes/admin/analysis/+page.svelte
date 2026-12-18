@@ -7,7 +7,8 @@
 	import Flash from '#lib/components/Flash.svelte';
 	import PageHeader from '#lib/components/PageHeader.svelte';
 	import EmptyState from '#lib/components/EmptyState.svelte';
-	import { RECAP_ISSUES, fmtNum } from '#lib/constants.js';
+	import SuspendedAccounts from '#lib/components/SuspendedAccounts.svelte';
+	import { RECAP_ISSUES, GONE_REASONS, fmtNum } from '#lib/constants.js';
 
 	let { data, form } = $props();
 	const ICONS = { nopost: UserRoundX, gone: SearchX, repeat: CopyCheck, comment: MessageCircle, username: AtSign, late: CalendarClock };
@@ -15,17 +16,29 @@
 	// klik kartu yang sedang aktif = kembali ke semua alasan
 	function href(key) {
 		const u = new URLSearchParams(page.url.search);
+		u.delete('reason');
 		if (data.issue === key) u.delete('issue');
 		else u.set('issue', key);
 		return `?${u}`;
 	}
+	// penyebab postingan hilang (& akun tertentu); filter lain tetap
+	function reasonHref(reason, account = null) {
+		const u = new URLSearchParams(page.url.search);
+		u.set('issue', 'gone');
+		if (reason) u.set('reason', reason);
+		else u.delete('reason');
+		if (account) u.set('account', account);
+		return `?${u}`;
+	}
+	const goneView = $derived(data.issue === 'gone');
+	const reasonTabs = $derived([null, ...Object.keys(GONE_REASONS).filter((k) => data.reasons[k])]);
 </script>
 
 <svelte:head><title>Analisis · Admin Retwepo</title></svelte:head>
 
 <PageHeader title="Analisis" description="{fmtNum(data.flagged)} dari {fmtNum(data.checked)} rekap perlu diperiksa" icon={ScanSearch} />
 
-<RecapFilters f={data.f} campaigns={data.campaigns} placeholder="Cari nama user, email, username sosmed, URL, catatan…" />
+<RecapFilters f={data.f} campaigns={data.campaigns} filterAccount={data.filterAccount} placeholder="Cari nama user, email, username sosmed, URL, catatan…" />
 <Flash {form} />
 
 <div class="mb-4 grid grid-cols-2 gap-3 md:grid-cols-3 2xl:grid-cols-6">
@@ -48,6 +61,28 @@
 		</a>
 	{/each}
 </div>
+
+{#if goneView && data.counts.gone}
+	<div class="scroll-none mb-4 flex gap-1.5 overflow-x-auto p-0.5" role="group" aria-label="Penyebab">
+		{#each reasonTabs as k (k)}
+			{@const on = data.reason === k}
+			<a
+				href={reasonHref(k)}
+				data-sveltekit-reset="false"
+				aria-current={on ? 'true' : undefined}
+				title={k ? GONE_REASONS[k].desc : undefined}
+				class="flex h-9 shrink-0 items-center gap-2 rounded-full px-3.5 text-sm font-medium ring-1 transition {on ? 'bg-slate-900 text-white ring-slate-900' : 'bg-white text-slate-600 ring-slate-200 hover:text-slate-900'}"
+			>
+				{k ? GONE_REASONS[k].label : 'Semua penyebab'}
+				<span class="text-xs tabular-nums opacity-70">{fmtNum(k ? data.reasons[k] : data.counts.gone)}</span>
+			</a>
+		{/each}
+	</div>
+{/if}
+
+{#if data.suspended.length && (!data.issue || goneView) && [null, 'suspended'].includes(data.reason) && !data.f.account}
+	<SuspendedAccounts accounts={data.suspended} open={goneView} recapsHref={(id) => reasonHref('suspended', id)} />
+{/if}
 
 <div class="mb-4 flex items-center justify-between gap-4">
 	<p class="text-xs text-slate-500">Tanda ini bahan pemeriksaan, belum tentu pelanggaran. Satu rekap bisa punya beberapa alasan, dan tetap dihitung sampai Anda menghapusnya.</p>

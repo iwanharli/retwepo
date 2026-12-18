@@ -1,6 +1,6 @@
 <script>
 	import { Eye, Heart, Repeat2, MessageCircle, RefreshCw, SearchX, TrendingUp } from '@lucide/svelte';
-	import { fmtNum, fmtDate } from '#lib/constants.js';
+	import { GONE_REASONS, fmtNum, fmtDate } from '#lib/constants.js';
 
 	/**
 	 * Engagement rekap di detail: angka terakhir, grafik pertumbuhan, dan (admin) tombol perbarui.
@@ -68,13 +68,14 @@
 	<div class="space-y-4 p-5">
 		{#if e.engState === 'notfound'}
 			<div class="flex items-center gap-2 rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700 ring-1 ring-rose-200">
-				<SearchX class="size-4 shrink-0" /> Postingan tidak ditemukan saat dicek (dihapus, privat, atau URL salah).
+				<SearchX class="size-4 shrink-0" />
+				<span>Postingan tidak ditemukan. {#if e.engReason}<b>{GONE_REASONS[e.engReason]?.label}:</b> {GONE_REASONS[e.engReason]?.desc.toLowerCase()}.{:else}Platform tidak memberi alasan (bisa dihapus, privat, atau URL salah).{/if}</span>
 			</div>
 		{/if}
 		{#if e.engState === 'nopost'}
 			<p class="text-sm text-slate-500">Link ini menuju profil atau komentar, bukan postingan, jadi engagement-nya tidak bisa diambil.</p>
 		{:else if e.engState === 'blocked'}
-			<p class="text-sm text-slate-500">Postingan tidak bisa dibaca saat dicek (privat, dihapus, atau embed dimatikan). Dicoba lagi otomatis.</p>
+			<p class="text-sm text-slate-500">{e.engReason === 'private' ? 'Postingan atau akunnya privat.' : 'Postingan tidak bisa dibaca saat dicek (privat, dihapus, atau embed dimatikan).'} Dicoba lagi otomatis.</p>
 		{:else if e.engAt}
 			<dl class="grid gap-2 {items.length === 4 ? 'grid-cols-4' : 'grid-cols-3'}">
 				{#each items as [Icon, label, v] (label)}

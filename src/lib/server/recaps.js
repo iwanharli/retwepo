@@ -110,6 +110,7 @@ const columns = {
 	ewalletNumber: users.ewalletNumber,
 	// engagement terakhir (null bila belum/tidak diambil)
 	engState: recapEngagement.state,
+	engReason: recapEngagement.reason,
 	views: recapEngagement.views,
 	likes: recapEngagement.likes,
 	reposts: recapEngagement.reposts,

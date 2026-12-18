@@ -45,3 +45,24 @@ export function recapIssues(r, repeated = false) {
 	if (new Date(r.createdAt) - new Date(r.postedAt) > LATE_DAYS * 86400000) out.push('late');
 	return out;
 }
+
+/**
+ * Akun yang ditangguhkan platform, dari rekap postingan miliknya sendiri. Akun dianggap sudah pulih bila ada
+ * postingannya yang terbaca setelah pengecekan terakhir yang menyatakan ditangguhkan.
+ * rows: { accountId, username, platform, type, url, state, reason, fetchedAt, … }. Hasil urut dari rekap hilang terbanyak.
+ */
+export function suspendedAccounts(rows) {
+	const map = new Map();
+	for (const r of rows) {
+		if (r.type !== 'post' || !r.fetchedAt || mismatchedUsername(r.url, r)) continue;
+		const a = map.get(r.accountId) ?? { accountId: r.accountId, platform: r.platform, username: r.username, userId: r.userId, owner: r.nickname ?? r.email, lost: 0, total: 0, checkedAt: 0, okAt: 0 };
+		map.set(r.accountId, a);
+		const at = new Date(r.fetchedAt).getTime();
+		a.total++;
+		if (r.state === 'notfound' && r.reason === 'suspended') {
+			a.lost++;
+			a.checkedAt = Math.max(a.checkedAt, at);
+		} else if (r.state === 'ok') a.okAt = Math.max(a.okAt, at);
+	}
+	return [...map.values()].filter((a) => a.lost && a.checkedAt >= a.okAt).sort((a, b) => b.lost - a.lost);
+}

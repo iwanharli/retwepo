@@ -1,6 +1,6 @@
 <script>
 	import { Eye, Heart, Repeat2, MessageCircle, SearchX } from '@lucide/svelte';
-	import { fmtCompact, fmtNum } from '#lib/constants.js';
+	import { GONE_REASONS, fmtCompact, fmtNum } from '#lib/constants.js';
 	/** Engagement terakhir rekap dalam satu baris kecil; r: baris rekap (engState, views, likes, reposts, replies) */
 	let { r } = $props();
 	const items = $derived(
@@ -14,7 +14,7 @@
 </script>
 
 {#if r.engState === 'notfound'}
-	<div class="flex items-center gap-1.5 text-xs font-medium text-rose-600"><SearchX class="size-3.5" /> Postingan tidak ditemukan</div>
+	<div class="flex items-center gap-1.5 text-xs font-medium text-rose-600"><SearchX class="size-3.5" /> Postingan tidak ditemukan{#if r.engReason}<span class="font-normal" title={GONE_REASONS[r.engReason]?.desc}>· {GONE_REASONS[r.engReason]?.label.toLowerCase()}</span>{/if}</div>
 {:else if r.engState === 'nopost'}
 	<div class="text-xs text-slate-400">Engagement tidak tersedia (link bukan postingan)</div>
 {:else if items.length}

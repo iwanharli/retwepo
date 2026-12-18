@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { engagementTarget, nextFetchAt, xStats, youtubeStats, parseCount, tiktokPage, instagramPage, threadsPage, facebookPage, extraStats, mergeStats } from './engagement-core.js';
+import { engagementTarget, nextFetchAt, xStats, xGoneReason, youtubeStats, parseCount, tiktokPage, instagramPage, threadsPage, facebookPage, extraStats, mergeStats } from './engagement-core.js';
 
 const H = 3600000;
 
@@ -95,4 +95,15 @@ test('facebookPage: angka postingan/video utama saja; ambigu = error', () => {
 	assert.deepEqual(facebookPage(page(video)).stats, { views: 17883, likes: 534, reposts: null, replies: 270 });
 	assert.equal(facebookPage(page(post('a', 1), post('b', 2))).state, 'error');
 	assert.equal(facebookPage('<html>login</html>').state, 'error');
+});
+
+test('xGoneReason: keterangan embed X → alasan; tanpa keterangan = null', () => {
+	const tomb = (text) => ({ __typename: 'TweetTombstone', tombstone: { text: { text } } });
+	assert.equal(xGoneReason(tomb('This post is from a suspended account. Learn more')), 'suspended');
+	assert.equal(xGoneReason(tomb('This post was deleted by the post author. Learn more')), 'deleted');
+	assert.equal(xGoneReason(tomb("You're unable to view this Post because this account owner limits who can view their Posts.")), 'private');
+	assert.equal(xGoneReason(tomb('This Post is from an account that no longer exists.')), 'noaccount');
+	assert.equal(xGoneReason({ __typename: 'Tweet' }), 'alive');
+	assert.equal(xGoneReason(tomb('lainnya')), null);
+	assert.equal(xGoneReason(null), null);
 });

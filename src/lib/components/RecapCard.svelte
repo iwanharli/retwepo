@@ -84,7 +84,7 @@
 				<svg viewBox="0 0 24 24" fill="#fff" class="absolute -right-4 -bottom-6 size-32 rotate-[-12deg] opacity-15 transition-transform duration-500 group-hover:rotate-0" aria-hidden="true"><path d={BRAND_PATHS[r.platform]} /></svg>
 				<span class="absolute inset-0 opacity-20" style="background-image:radial-gradient(#fff 1px,transparent 1px);background-size:14px 14px"></span>
 			{/if}
-			<span class="relative flex items-center gap-1.5 rounded-full bg-white/20 px-2.5 py-1 text-xs font-medium ring-1 ring-white/30 backdrop-blur-sm">
+			<span class="relative flex items-center gap-1.5 rounded-full bg-slate-950/30 px-2.5 py-1 text-xs font-medium ring-1 ring-white/30">
 				<Eye class="size-3.5" /> Lihat postingan asli
 			</span>
 		</a>

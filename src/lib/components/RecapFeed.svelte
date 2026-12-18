@@ -3,6 +3,7 @@
 	import { page } from '$app/state';
 	import { Trash2, LoaderCircle, CircleCheck, Eye, RotateCcw } from '@lucide/svelte';
 	import RecapCard from './RecapCard.svelte';
+	import RecapMasonry from './RecapMasonry.svelte';
 	import RecapTable from './RecapTable.svelte';
 	import ActionDialog from './ActionDialog.svelte';
 	import RecapDrawer from './RecapDrawer.svelte';
@@ -67,23 +68,6 @@
 		});
 		io.observe(sentinel);
 		return () => io.disconnect();
-	});
-
-	// masonry: tiap kartu masuk ke kolom yang perkiraan tingginya paling pendek (kartu bergambar ≈ 2,6× kartu
-	// tanpa gambar). Dihitung berurutan, jadi data tambahan dari infinite scroll tidak menggeser kartu lama.
-	// Sebelum terukur (render server) dipakai 3 kolom; layar kecil tetap 1 kolom lewat CSS.
-	let width = $state(0);
-	// jumlah kolom dari lebar area kartu: kartu minimal ±320px, maksimal 4 kolom
-	const cols = $derived(!width ? 3 : Math.max(1, Math.min(4, Math.floor((width + 20) / 340))));
-	const lanes = $derived.by(() => {
-		const out = Array.from({ length: cols }, () => []);
-		const h = Array(cols).fill(0);
-		for (const r of rows) {
-			const c = h.indexOf(Math.min(...h));
-			out[c].push(r);
-			h[c] += r.screenshotPath ? 2.6 : r.url ? (r.platform === 'youtube' ? 1.9 : 1.5) : 1;
-		}
-		return out;
 	});
 
 	function removeRow(id) {
@@ -156,15 +140,11 @@
 	{#if view === 'list'}
 		<RecapTable {rows} {showOwner} {detailBase} {sort} actions={del} />
 	{:else}
-		<div bind:clientWidth={width} class="flex items-start gap-4 lg:gap-5 {width ? '' : 'max-sm:flex-col'}">
-			{#each lanes as lane, c (c)}
-				<div class="flex min-w-0 flex-1 flex-col gap-4 lg:gap-5 {width ? '' : 'max-sm:w-full'}">
-					{#each lane as r (r.id)}
-						<RecapCard {r} href="{detailBase}/{r.id}" owner={showOwner ? (r.nickname ?? r.email) : null}>{@render del(r)}</RecapCard>
-					{/each}
-				</div>
-			{/each}
-		</div>
+		<RecapMasonry {rows}>
+			{#snippet card(r)}
+				<RecapCard {r} href="{detailBase}/{r.id}" owner={showOwner ? (r.nickname ?? r.email) : null} />
+			{/snippet}
+		</RecapMasonry>
 	{/if}
 	</RecapDrawer>
 

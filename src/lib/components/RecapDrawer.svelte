@@ -25,9 +25,10 @@
 
 	async function onclick(e) {
 		if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-		const a = /** @type {Element} */ (e.target).closest('a[href]');
-		if (!a || a.getAttribute('target')) return;
-		const path = new URL(a.href).pathname;
+		// link detail, atau seluruh kartu (data-href) selama yang diklik bukan link/tombol lain di dalamnya
+		const a = /** @type {Element} */ (e.target).closest('a[href], button, [data-href]');
+		if (!a || a.tagName === 'BUTTON' || a.getAttribute('target')) return;
+		const path = new URL(a.getAttribute('href') ?? a.getAttribute('data-href'), location.href).pathname;
 		if (/^(.*)\/\d+$/.exec(path)?.[1] !== detailBase) return;
 		e.preventDefault();
 		loadingHref = path;

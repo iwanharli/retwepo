@@ -21,12 +21,13 @@
 
 <PageHeader title="Riwayat Rekap" description="{fmtNum(total)} rekap · {rangeLabel}" icon={History}>
 	{#snippet actions()}
-		<ViewToggle />
 		<a href="/app/recaps/new" class="btn btn-primary"><Plus /> Tambah Rekap</a>
 	{/snippet}
 </PageHeader>
 
-<RecapStatusTabs counts={data.statusCounts} status={data.f.status} />
+<RecapStatusTabs counts={data.statusCounts} status={data.f.status}>
+	{#snippet end()}<ViewToggle view={data.view} />{/snippet}
+</RecapStatusTabs>
 <RecapFilters f={data.f} campaigns={data.campaigns} accounts={data.accounts} />
 <Flash {form} />
 

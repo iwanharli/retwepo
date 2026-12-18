@@ -26,6 +26,7 @@
 	import DeletedNotice from './DeletedNotice.svelte';
 	import DuplicateBadge from './DuplicateBadge.svelte';
 	import OriginalMedia from './OriginalMedia.svelte';
+	import CopyButton from './CopyButton.svelte';
 
 	/**
 	 * Tampilan detail satu rekap.
@@ -131,9 +132,12 @@
 					<dt class="flex w-36 shrink-0 items-center gap-2 text-slate-500"><Link2 class="size-4" /> URL {r.type === 'reply' ? 'panel' : 'postingan'}</dt>
 					<dd class="min-w-0">
 						{#if r.url}
-							<a href={r.url} target="_blank" rel="noopener noreferrer" class="inline-flex max-w-full items-center gap-1.5 text-brand-600 hover:underline">
-								<span class="break-all">{pretty(r.url)}</span><ExternalLink class="size-3.5 shrink-0" />
-							</a>
+							<div class="flex items-start gap-2">
+								<a href={r.url} target="_blank" rel="noopener noreferrer" class="inline-flex min-w-0 items-center gap-1.5 pt-0.5 text-brand-600 hover:underline">
+									<span class="break-all">{pretty(r.url)}</span><ExternalLink class="size-3.5 shrink-0" />
+								</a>
+								<CopyButton text={r.url} />
+							</div>
 							<UrlIssueBadge url={r.url} platform={r.platform} username={r.username} full />
 						{:else}<span class="text-slate-400">Tidak diisi</span>{/if}
 					</dd>
@@ -143,9 +147,12 @@
 						<dt class="flex w-36 shrink-0 items-center gap-2 text-slate-500"><CornerDownRight class="size-4" /> Postingan target</dt>
 						<dd class="min-w-0">
 							{#if r.targetUrl}
-								<a href={r.targetUrl} target="_blank" rel="noopener noreferrer" class="inline-flex max-w-full items-center gap-1.5 text-brand-600 hover:underline">
-									<span class="break-all">{pretty(r.targetUrl)}</span><ExternalLink class="size-3.5 shrink-0" />
-								</a>
+								<div class="flex items-start gap-2">
+									<a href={r.targetUrl} target="_blank" rel="noopener noreferrer" class="inline-flex min-w-0 items-center gap-1.5 pt-0.5 text-brand-600 hover:underline">
+										<span class="break-all">{pretty(r.targetUrl)}</span><ExternalLink class="size-3.5 shrink-0" />
+									</a>
+									<CopyButton text={r.targetUrl} label="Salin link target" />
+								</div>
 							{:else}<span class="text-slate-400">Tidak diisi</span>{/if}
 						</dd>
 					</div>

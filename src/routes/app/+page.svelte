@@ -17,6 +17,7 @@
 	import RangeFilter from '#lib/components/RangeFilter.svelte';
 	import Chart from '#lib/components/Chart.svelte';
 	import RecapCard from '#lib/components/RecapCard.svelte';
+	import RecapMasonry from '#lib/components/RecapMasonry.svelte';
 	import RecapDrawer from '#lib/components/RecapDrawer.svelte';
 	import RecapEditButton from '#lib/components/RecapEditButton.svelte';
 	import PlatformIcon from '#lib/components/PlatformIcon.svelte';
@@ -277,9 +278,9 @@
 	</div>
 	{#if data.recent.length}
 		<RecapDrawer detailBase="/app/recaps" actions={editAction}>
-			<div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4 lg:gap-6">
-				{#each data.recent as r (r.id)}<RecapCard {r} href="/app/recaps/{r.id}" />{/each}
-			</div>
+			<RecapMasonry rows={data.recent}>
+				{#snippet card(r)}<RecapCard {r} href="/app/recaps/{r.id}" />{/snippet}
+			</RecapMasonry>
 		</RecapDrawer>
 		{#snippet editAction(r)}{#if !r.deletedAt}<RecapEditButton {r} label="Edit rekap" />{/if}{/snippet}
 	{:else}

@@ -19,13 +19,11 @@
 
 <svelte:head><title>Semua Rekap · Admin Retwepo</title></svelte:head>
 
-<PageHeader title="Semua Rekap" description="{fmtNum(total)} rekap dari semua user · {rangeLabel}" icon={Images}>
-	{#snippet actions()}
-		<ViewToggle />
-	{/snippet}
-</PageHeader>
+<PageHeader title="Semua Rekap" description="{fmtNum(total)} rekap dari semua user · {rangeLabel}" icon={Images} />
 
-<RecapStatusTabs counts={data.statusCounts} status={data.f.status} />
+<RecapStatusTabs counts={data.statusCounts} status={data.f.status}>
+	{#snippet end()}<ViewToggle view={data.view} />{/snippet}
+</RecapStatusTabs>
 <RecapFilters f={data.f} campaigns={data.campaigns} filterUser={data.filterUser} filterAccount={data.filterAccount} placeholder="Cari nama user, email, username sosmed, URL, catatan…" />
 <Flash {form} />
 

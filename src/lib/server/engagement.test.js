@@ -13,7 +13,7 @@ test('engagementTarget: sumber per platform', () => {
 	assert.equal(engagementTarget('facebook', 'https://www.facebook.com/a/videos/judul/456/').url, 'https://www.facebook.com/watch/?v=456');
 	assert.equal(engagementTarget('facebook', 'https://www.facebook.com/reel/456?x=1').url, 'https://www.facebook.com/watch/?v=456');
 	assert.equal(engagementTarget('instagram', 'https://www.instagram.com/reel/abc/?x=1').url, 'https://www.instagram.com/reel/abc/embed/captioned/');
-	assert.equal(engagementTarget('threads', 'https://www.threads.com/@a.b/post/Dh_1?xmt=z').url, 'https://www.threads.com/@a.b/post/Dh_1/embed');
+	assert.deepEqual(engagementTarget('threads', 'https://www.threads.com/@a.b/post/Dh_1?xmt=z'), { kind: 'page', url: 'https://www.threads.com/@a.b/post/Dh_1' });
 	assert.equal(engagementTarget('tiktok', 'https://www.tiktok.com/@a/photo/772').url, 'https://www.tiktok.com/@i/video/772');
 	assert.deepEqual(engagementTarget('tiktok', 'https://vt.tiktok.com/ZSabc/'), { kind: 'share' });
 	assert.equal(engagementTarget('instagram', 'https://instagram.com/akun'), null);
@@ -69,20 +69,19 @@ test('instagramPage: video (JSON), foto (teks), embed ditolak', () => {
 	assert.equal(instagramPage('<html></html>').state, 'error');
 });
 
-test('threadsPage: urutan ikon, tanpa angka = 0', () => {
-	const icon = (n) => `<span class="ActionBarIcon"><svg></svg>${n ? `<span class="ActionBarCount">${n}</span>` : ''}</span>`;
-	const bar = (...n) => `<div class="ActionBarContainer">${n.map(icon).join('')}</div>`;
-	assert.deepEqual(threadsPage(bar('1.2K', '', '4', '1')), { state: 'ok', stats: { views: null, likes: 1200, replies: 0, reposts: 4 }, caption: '' });
-	assert.equal(threadsPage(`<span class="BodyTextContainer"><span>Halo<br>dunia</span></span><div class="M">${bar('1', '', '', '')}`).caption, 'Halo\ndunia');
-	assert.equal(threadsPage('<p>Post not available</p>').state, 'blocked');
-	assert.equal(threadsPage(bar('1', '2')).state, 'error');
+test('threadsPage: objek postingan dengan kode yang sama, views hanya bila satu nilai', () => {
+	const url = 'https://www.threads.com/@a/post/Dh_1';
+	const post = (code, like) => ({ code, like_count: like, caption: { text: ' Halo\ndunia ' }, text_post_app_info: { direct_reply_count: 2, repost_count: 3 } });
+	const page = (...o) => o.map((x) => `<script type="application/json">${JSON.stringify(x)}</script>`).join('');
+	const both = page({ a: [post('Lain', 9)] }, { data: { media: post('Dh_1', 7) } }, { define: { view_counts: 30 } });
+	assert.deepEqual(threadsPage(both, url), { state: 'ok', stats: { views: 30, likes: 7, replies: 2, reposts: 3 }, caption: 'Halo\ndunia' });
+	assert.equal(threadsPage(both + page({ view_counts: 5 }), url).stats.views, null);
+	assert.equal(threadsPage(page({ x: post('Lain', 1) }), url).state, 'error');
+	assert.equal(threadsPage(both, 'https://www.threads.com/@a').state, 'error');
 });
 
 test('extraStats & mergeStats: melengkapi angka kosong tanpa menimpa', () => {
-	assert.equal(engagementTarget('threads', 'https://www.threads.com/@a/post/Dh_1?x=1').post, 'https://www.threads.com/@a/post/Dh_1');
 	assert.equal(engagementTarget('instagram', 'https://www.instagram.com/p/abc/').post, 'https://www.instagram.com/p/abc/');
-	assert.deepEqual(extraStats('threads', '{"view_counts":6} {"view_counts":6}'), { views: 6 });
-	assert.deepEqual(extraStats('threads', '{"view_counts":6} {"view_counts":9}'), { views: null });
 	const og = extraStats('instagram', '<meta property="og:description" content="1,234 likes, 5 comments - akun on May 1" />');
 	assert.deepEqual(og, { likes: 1234, replies: 5 });
 	assert.deepEqual(mergeStats({ state: 'ok', stats: { views: null, likes: 7, reposts: null, replies: null } }, og).stats, { views: null, likes: 7, reposts: null, replies: 5 });

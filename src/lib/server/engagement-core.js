@@ -27,8 +27,12 @@ export function engagementTarget(platform, url) {
 			m = /facebook\.com\/(?:reel\/|watch\/?\?(?:.*&)?v=|[^/]+\/videos\/(?:[^/?#]+\/)?)(\d+)/i.exec(url);
 			return { kind: 'page', url: m ? `https://www.facebook.com/watch/?v=${m[1]}` : url };
 		}
+		if (!e) return null;
+		const post = e.src.replace(/embed\/(captioned\/)?$|\/embed$/, '');
+		// Threads dibaca dari halaman postingan saja: /embed dibatasi (HTTP 429) untuk IP server
+		if (platform === 'threads') return { kind: 'page', url: post };
 		// post: halaman postingan, sumber angka yang tidak ada di embed (lihat extraStats)
-		return e ? { kind: 'page', url: e.src, post: e.src.replace(/embed\/(captioned\/)?$|\/embed$/, '') } : null;
+		return { kind: 'page', url: e.src, post };
 	}
 	if (platform === 'twitter') {
 		const e = embedFor('twitter', url);
@@ -139,29 +143,43 @@ export function instagramPage(html) {
 	return { state: /EmbedBroken|EmbedIsBroken/.test(html) ? 'blocked' : 'error' };
 }
 
-/** Threads: embed resmi, ikon berurutan suka · balas · repost · kirim; tanpa angka = 0 */
-export function threadsPage(html) {
-	const bar = /class="ActionBarContainer">([\s\S]*?)<\/div>/.exec(html)?.[1];
-	if (!bar) return { state: /not available/i.test(html) ? 'blocked' : 'error' };
-	const n = bar.split('class="ActionBarIcon"').slice(1).map((s) => {
-		const c = /class="ActionBarCount">([^<]*)</.exec(s);
-		return c ? parseCount(c[1]) : 0;
+/** JSON di <script type="application/json"> halaman → setiap objek diberikan ke visit(objek, kunci) */
+function walkJson(html, visit) {
+	const walk = (o, key) => {
+		if (!o || typeof o !== 'object') return;
+		visit(o, key);
+		for (const k in o) walk(o[k], k);
+	};
+	for (const m of html.matchAll(/<script type="application\/json"[^>]*>([\s\S]*?)<\/script>/g)) {
+		try {
+			walk(JSON.parse(m[1]), '');
+		} catch {}
+	}
+}
+
+/**
+ * Threads: JSON halaman postingan (url = …/post/KODE). Halaman juga memuat postingan lain, jadi yang dipakai hanya objek
+ * dengan kode itu. Views tidak menempel di objeknya: dipakai hanya bila halaman memuat tepat satu nilai.
+ * Postingan tidak ada di halaman = error (halaman yang hilang & yang dibatasi tampak sama).
+ */
+export function threadsPage(html, url) {
+	const code = /\/post\/([\w-]+)/.exec(url ?? '')?.[1];
+	const found = [];
+	walkJson(html, (o) => {
+		if (code && o.code === code && 'like_count' in o) found.push(o);
 	});
-	if (n.length !== 4) return { state: 'error' };
-	const cap = /class="BodyTextContainer"[^>]*>([\s\S]*?)<\/?div/.exec(html)?.[1];
-	return { state: 'ok', stats: { views: null, likes: n[0], replies: n[1], reposts: n[2] }, caption: cleanCaption(htmlText(cap ?? '')) };
+	if (found.length !== 1) return { state: 'error' };
+	const p = found[0];
+	const v = new Set([...html.matchAll(/"view_counts":(\d+)/g)].map((m) => m[1]));
+	const stats = { views: v.size === 1 ? int([...v][0]) : null, likes: int(p.like_count), replies: int(p.text_post_app_info?.direct_reply_count), reposts: int(p.text_post_app_info?.repost_count) };
+	return { state: 'ok', stats, caption: cleanCaption(p.caption?.text ?? '') };
 }
 
 /**
  * Pelengkap dari halaman postingan untuk angka yang tidak ada di embed:
- * Threads → views; Instagram → likes & komentar dari deskripsi pratinjau ("12 likes, 3 comments - …").
+ * Instagram → likes & komentar dari deskripsi pratinjau ("12 likes, 3 comments - …").
  */
 export function extraStats(platform, html) {
-	if (platform === 'threads') {
-		// beberapa nilai berbeda = ada postingan lain di halaman, tidak pasti milik siapa
-		const v = new Set([...html.matchAll(/"view_counts":(\d+)/g)].map((m) => m[1]));
-		return { views: v.size === 1 ? int([...v][0]) : null };
-	}
 	const m = /property="og:description" content="([\d.,]+[KMB]?) likes?, ([\d.,]+[KMB]?) comments?\b/i.exec(html);
 	return m ? { likes: parseCount(m[1]), replies: parseCount(m[2]) } : {};
 }
@@ -180,8 +198,7 @@ export function mergeStats(res, extra) {
  */
 export function facebookPage(html) {
 	const found = new Map();
-	const walk = (o, key) => {
-		if (!o || typeof o !== 'object') return;
+	walkJson(html, (o, key) => {
 		const post = key === 'comet_ufi_summary_and_actions_renderer' ? o.feedback : null;
 		const video = key === 'data' && o.feedback?.video_view_count_renderer ? o.feedback : null;
 		const f = post ?? video;
@@ -198,13 +215,7 @@ export function facebookPage(html) {
 			for (const k in now) now[k] ??= old[k] ?? null;
 			found.set(f.id, now);
 		}
-		for (const k in o) walk(o[k], k);
-	};
-	for (const m of html.matchAll(/<script type="application\/json"[^>]*>([\s\S]*?)<\/script>/g)) {
-		try {
-			walk(JSON.parse(m[1]), '');
-		} catch {}
-	}
+	});
 	if (found.size === 1) return { state: 'ok', stats: [...found.values()][0] };
 	return { state: !found.size && /isn't available|content isn&#039;t available/i.test(html) ? 'blocked' : 'error' };
 }

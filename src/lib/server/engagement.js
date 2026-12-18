@@ -1,5 +1,5 @@
-// Pengambilan engagement berkala: X lewat fxtwitter, YouTube lewat Data API v3, Instagram & Threads lewat embed resmi,
-// TikTok & Facebook lewat halaman postingan publik (semuanya tanpa login). Jadwal & pembaca halaman: engagement-core.js.
+// Pengambilan engagement berkala: X lewat fxtwitter, YouTube lewat Data API v3, Instagram lewat embed resmi,
+// Threads, TikTok & Facebook lewat halaman postingan publik (semuanya tanpa login). Jadwal & pembaca halaman: engagement-core.js.
 import { sql } from 'drizzle-orm';
 import { YOUTUBE_API_KEY } from '$app/env/private';
 import { db } from './db/index.js';
@@ -88,12 +88,12 @@ async function fetchPage(r) {
 		const res = await open(t.url);
 		if (res.status === 404 || res.status === 410) return { state: 'notfound' };
 		if (res.status === 429) return { state: 'error', limited: true };
-		out = res.ok ? PAGE_READERS[r.platform](await res.text()) : { state: 'error' };
+		out = res.ok ? PAGE_READERS[r.platform](await res.text(), t.url) : { state: 'error' };
 	} catch {
 		return { state: 'error' };
 	}
 	// halaman postingan hanya dibuka bila masih ada angka yang kurang; gagal di sini tidak membatalkan hasil embed
-	const missing = r.platform === 'threads' ? out.state === 'ok' : out.state === 'blocked' || (out.state === 'ok' && out.stats.replies === null);
+	const missing = out.state === 'blocked' || (out.state === 'ok' && out.stats.replies === null);
 	if (!t.post || !missing) return out;
 	try {
 		await sleep(500);

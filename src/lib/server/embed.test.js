@@ -11,6 +11,7 @@ test('embedFor: tiap platform → embed resmi / fxtwitter', () => {
 	assert.equal(youtubeId('https://www.youtube.com/watch?feature=x&v=dQw4w9WgXcQ'), 'dQw4w9WgXcQ');
 	assert.match(embedFor('tiktok', 'https://www.tiktok.com/@a.b/video/6718335390845095173').src, /player\/v1\/6718335390845095173/);
 	assert.match(embedFor('tiktok', 'https://www.tiktok.com/@a/photo/1').src, /embed\/v2\/1$/);
+	assert.equal(embedFor('tiktok', 'https://www.tiktok.com/@a/photo/1').ratio, '9 / 16');
 	assert.equal(embedFor('instagram', 'https://instagram.com/user/reels/AbC-1/').src, 'https://www.instagram.com/reel/AbC-1/embed/captioned/');
 	assert.equal(embedFor('threads', 'https://www.threads.net/@user.x/post/Cx1').src, 'https://www.threads.com/@user.x/post/Cx1/embed');
 	assert.match(embedFor('facebook', 'https://www.facebook.com/page/videos/1').src, /plugins\/video\.php\?href=https%3A/);

@@ -34,7 +34,7 @@ export function embedFor(platform, url) {
 			if (!m) return null;
 			return m[1] === 'video'
 				? { kind: 'iframe', src: `https://www.tiktok.com/player/v1/${m[2]}?description=1&music_info=1&rel=0`, ratio: '9 / 16', maxW: 360 }
-				: { kind: 'iframe', src: `https://www.tiktok.com/embed/v2/${m[2]}`, height: 740, maxW: 340 };
+				: { kind: 'iframe', src: `https://www.tiktok.com/embed/v2/${m[2]}`, ratio: '9 / 16', maxW: 340 };
 		case 'instagram':
 			m = /instagram\.com\/(?:[\w.]+\/)?(p|reels?|tv)\/([\w-]+)/i.exec(url);
 			return m ? { kind: 'iframe', src: `https://www.instagram.com/${m[1].toLowerCase() === 'reels' ? 'reel' : m[1].toLowerCase()}/${m[2]}/embed/captioned/`, height: 720, maxW: 480 } : null;

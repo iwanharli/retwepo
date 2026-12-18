@@ -86,6 +86,11 @@
 		loaded = slow = failed = false;
 		measured = null;
 		const t = setTimeout(() => (slow = true), SLOW_MS);
+		// selisih kecil diabaikan agar tinggi tidak berganti-ganti terus
+		const measure = (h) => {
+			h = Math.ceil(h);
+			if (measured == null || Math.abs(h - measured) > 8) measured = h;
+		};
 		const onmessage = (e) => {
 			if (!frameEl || e.source !== frameEl.contentWindow) return;
 			let d = e.data;
@@ -97,9 +102,9 @@
 					return;
 				}
 			}
-			if (d?.type === 'MEASURE' && d.details?.height > 100) measured = Math.ceil(d.details.height); // Instagram, Threads
+			if (d?.type === 'MEASURE' && d.details?.height > 100) measure(d.details.height); // Instagram, Threads
 			const x = d?.['twttr.embed'];
-			if (x?.method === 'twttr.private.resize' && x.params?.[0]?.height > 100) measured = Math.ceil(x.params[0].height); // embed resmi X
+			if (x?.method === 'twttr.private.resize' && x.params?.[0]?.height > 100) measure(x.params[0].height); // embed resmi X
 			if (d?.['x-tiktok-player'] && (d.type === 'onError' || d.type === 'onPlayerError')) failed = true;
 		};
 		window.addEventListener('message', onmessage);
@@ -189,7 +194,8 @@
 	{:else if status === 'none' || status === 'notfound' || status === 'blocked' || status === 'failed'}
 		{@render notice(status)}
 	{:else if frame}
-		<div class="scroll-thin relative min-h-0 overflow-y-auto">
+		<!-- ruang scrollbar tetap: lebar tak berubah saat scrollbar muncul, agar embed tidak mengukur ulang bolak-balik (bergetar) -->
+		<div class="scroll-thin relative min-h-0 overflow-y-auto [scrollbar-gutter:stable]">
 			{#if !loaded}<div class="absolute inset-0 flex min-h-80 items-center justify-center gap-2 text-sm text-slate-400"><LoaderCircle class="size-4 animate-spin" /> Memuat postingan asli…</div>{/if}
 			{#key attempt}
 				<iframe

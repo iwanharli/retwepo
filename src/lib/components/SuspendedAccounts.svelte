@@ -10,8 +10,8 @@
 	<summary class="flex cursor-pointer list-none items-center gap-3 px-4 py-3 [&::-webkit-details-marker]:hidden">
 		<span class="flex size-8 shrink-0 items-center justify-center rounded-lg bg-rose-50 text-rose-600"><Ban class="size-4" /></span>
 		<span class="min-w-0 flex-1">
-			<span class="block text-sm font-semibold text-slate-900">{fmtNum(accounts.length)} akun ditangguhkan platform</span>
-			<span class="block text-xs text-slate-500">Postingannya tidak bisa dilihat siapa pun. Kapan mulai ditangguhkan tidak diketahui.</span>
+			<span class="block text-sm font-semibold text-slate-900">{fmtNum(accounts.length)} akun ditangguhkan atau privat</span>
+			<span class="block text-xs text-slate-500">Postingannya tidak bisa dilihat publik. X tidak membedakan keduanya; buka profilnya untuk memastikan.</span>
 		</span>
 		<ChevronDown class="size-4 shrink-0 text-slate-400 transition-transform group-open:rotate-180" />
 	</summary>

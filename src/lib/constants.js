@@ -25,11 +25,9 @@ export const RECAP_ISSUES = {
 
 /** Alasan postingan tidak ditemukan, dari keterangan platform (lihat xGoneReason di server/engagement-core.js) */
 export const GONE_REASONS = {
-	suspended: { label: 'Akun ditangguhkan', desc: 'Akun pembuat postingan ditangguhkan (suspended) oleh platform' },
+	suspended: { label: 'Akun ditangguhkan/privat', desc: 'Akun pembuat postingan ditangguhkan (suspended) atau diprivat; X tidak membedakan keduanya' },
 	deleted: { label: 'Dihapus', desc: 'Postingan dihapus atau sudah tidak ada' },
 	private: { label: 'Privat', desc: 'Pemilik membatasi siapa yang bisa melihat' },
-	noaccount: { label: 'Akun tidak ada', desc: 'Akun pembuat postingan sudah tidak ada' },
-	restricted: { label: 'Konten dibatasi', desc: 'Dibatasi platform, mis. konten sensitif' },
 	unknown: { label: 'Belum diketahui', desc: 'Platform tidak memberi keterangan' }
 };
 

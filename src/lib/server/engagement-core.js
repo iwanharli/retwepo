@@ -64,21 +64,14 @@ const int = (v) => {
 export const xStats = (s) => ({ views: int(s?.views), likes: int(s?.likes), reposts: int(s?.retweets), replies: int(s?.replies) });
 
 /**
- * Alasan post X tidak bisa dibaca, dari keterangan embed resmi X (tweet-result).
- * Hasil: kunci GONE_REASONS, 'alive' bila ternyata masih ada, atau null bila tidak ada keterangan.
+ * Alasan post X hilang dari oEmbed resmi (publish.x.com). 403 "not authorized to see this status" = akun
+ * ditangguhkan atau privat (X tidak membedakan); 404 = post sudah tidak ada; 200 = masih ada; lainnya tidak diketahui.
  */
-export function xGoneReason(body) {
-	if (body?.__typename === 'Tweet') return 'alive';
-	const t = body?.tombstone?.text?.text ?? '';
-	if (/suspended account/i.test(t)) return 'suspended';
-	if (/deleted by/i.test(t)) return 'deleted';
-	if (/limits who can view/i.test(t)) return 'private';
-	if (/no longer exists/i.test(t)) return 'noaccount';
-	return /age-restricted|adult content|withheld/i.test(t) ? 'restricted' : null;
+export function xGoneReason(status, body) {
+	if (status === 200) return 'alive';
+	if (status === 403 && /not authorized to see this status/i.test(body)) return 'suspended';
+	return status === 404 ? 'deleted' : null;
 }
-
-/** Token yang diminta embed X untuk membaca satu post */
-export const xEmbedToken = (id) => ((Number(id) / 1e15) * Math.PI).toString(36).replace(/(0+|\.)/g, '');
 
 /** Respons YouTube Data API videos.list (part=statistics) → Map id → statistik. Video yang tidak ada/privat tidak ikut. */
 export function youtubeStats(body) {

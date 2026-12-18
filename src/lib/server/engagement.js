@@ -6,7 +6,7 @@ import { db } from './db/index.js';
 import { recapMetrics } from './recaps.js';
 import { tweet, resolveShare } from './media-preview.js';
 import { ENGAGEMENT_PLATFORMS } from '#lib/constants.js';
-import { engagementTarget, nextFetchAt, xStats, xGoneReason, xEmbedToken, youtubeStats, tiktokPage, instagramPage, threadsPage, facebookPage, extraStats, mergeStats, STOP_AFTER_DAYS } from './engagement-core.js';
+import { engagementTarget, nextFetchAt, xStats, xGoneReason, youtubeStats, tiktokPage, instagramPage, threadsPage, facebookPage, extraStats, mergeStats, STOP_AFTER_DAYS } from './engagement-core.js';
 
 const BATCH = 300; // rekap X / YouTube per putaran job
 const PAGE_BATCH = 150; // rekap per platform yang dibaca dari halaman publik
@@ -58,8 +58,8 @@ async function fetchX(id) {
 	const res = await tweet(id).catch(() => ({ state: 'error' }));
 	if (res.state === 'ok') return { state: 'ok', stats: xStats(res.data.stats) };
 	if (res.state !== 'notfound') return { state: res.state };
-	const reason = await fetch(`https://cdn.syndication.twimg.com/tweet-result?id=${id}&token=${xEmbedToken(id)}&lang=en`, { headers: { 'user-agent': 'retwepo-link-preview' }, signal: AbortSignal.timeout(8000) })
-		.then(async (r) => (r.ok ? xGoneReason(await r.json()) : null))
+	const reason = await fetch(`https://publish.x.com/oembed?omit_script=1&url=${encodeURIComponent(`https://x.com/i/status/${id}`)}`, { headers: { 'user-agent': 'retwepo-link-preview' }, signal: AbortSignal.timeout(8000) })
+		.then(async (r) => xGoneReason(r.status, await r.text()))
 		.catch(() => null);
 	// X bilang masih ada padahal fxtwitter tidak menemukannya: coba lagi nanti, jangan dicap hilang
 	return reason === 'alive' ? { state: 'error' } : { state: 'notfound', reason };

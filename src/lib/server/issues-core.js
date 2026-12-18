@@ -47,7 +47,7 @@ export function recapIssues(r, repeated = false) {
 }
 
 /**
- * Akun yang ditangguhkan platform, dari rekap postingan miliknya sendiri. Akun dianggap sudah pulih bila ada
+ * Akun yang ditangguhkan platform atau diprivat, dari rekap postingan miliknya sendiri. Akun dianggap sudah pulih bila ada
  * postingannya yang terbaca setelah pengecekan terakhir yang menyatakan ditangguhkan.
  * rows: { accountId, username, platform, type, url, state, reason, fetchedAt, … }. Hasil urut dari rekap hilang terbanyak.
  */

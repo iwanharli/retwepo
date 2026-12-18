@@ -97,13 +97,10 @@ test('facebookPage: angka postingan/video utama saja; ambigu = error', () => {
 	assert.equal(facebookPage('<html>login</html>').state, 'error');
 });
 
-test('xGoneReason: keterangan embed X → alasan; tanpa keterangan = null', () => {
-	const tomb = (text) => ({ __typename: 'TweetTombstone', tombstone: { text: { text } } });
-	assert.equal(xGoneReason(tomb('This post is from a suspended account. Learn more')), 'suspended');
-	assert.equal(xGoneReason(tomb('This post was deleted by the post author. Learn more')), 'deleted');
-	assert.equal(xGoneReason(tomb("You're unable to view this Post because this account owner limits who can view their Posts.")), 'private');
-	assert.equal(xGoneReason(tomb('This Post is from an account that no longer exists.')), 'noaccount');
-	assert.equal(xGoneReason({ __typename: 'Tweet' }), 'alive');
-	assert.equal(xGoneReason(tomb('lainnya')), null);
-	assert.equal(xGoneReason(null), null);
+test('xGoneReason: jawaban oEmbed X → alasan; penolakan umum = null', () => {
+	assert.equal(xGoneReason(403, '{"error":"Sorry, you are not authorized to see this status."}'), 'suspended');
+	assert.equal(xGoneReason(403, '{"error":"Forbidden."}'), null);
+	assert.equal(xGoneReason(404, ''), 'deleted');
+	assert.equal(xGoneReason(200, '{}'), 'alive');
+	assert.equal(xGoneReason(429, ''), null);
 });

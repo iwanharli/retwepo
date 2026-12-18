@@ -1,5 +1,7 @@
 <script>
-	import { Link2, CornerDownRight, Clock, Eye } from '@lucide/svelte';
+	import { Link2, CornerDownRight, Clock, Eye, Play } from '@lucide/svelte';
+	import { BRAND_PATHS } from '#lib/brand-icons.js';
+	import { youtubeId } from '#lib/embed.js';
 	import { fmtDate, PLATFORMS } from '#lib/constants.js';
 	import PlatformIcon from './PlatformIcon.svelte';
 	import Thumb from './Thumb.svelte';
@@ -15,6 +17,9 @@
 	const at = $derived(r.postedAt ?? r.posted_at);
 	const target = $derived(r.targetUrl ?? r.target_url);
 	const edited = $derived(r.editedAt ?? r.edited_at);
+	// warna platform untuk bingkai screenshot / banner kartu tanpa screenshot
+	const c = $derived(PLATFORMS[r.platform]?.color ?? '#64748b');
+	const yt = $derived(r.platform === 'youtube' ? youtubeId(r.url) : null);
 	const host = (u) => {
 		try {
 			const x = new URL(u);
@@ -40,10 +45,38 @@
 	</div>
 
 	{#if shot}
-		<a href={href ?? `/uploads/${shot}`} target={href ? undefined : '_blank'} class="relative mx-4 block overflow-hidden rounded-xl bg-slate-100 ring-1 ring-slate-900/[0.06]">
-			<Thumb path={shot} alt="screenshot" natural dim={Boolean(r.deletedAt)} class="transition-transform duration-500 group-hover:scale-[1.02]" />
+		<!-- screenshot "muncul" dari bingkai gradien warna platform -->
+		<a
+			href={href ?? `/uploads/${shot}`}
+			target={href ? undefined : '_blank'}
+			class="relative mx-4 block overflow-hidden rounded-xl px-3 pt-3"
+			style="background:linear-gradient(140deg,color-mix(in srgb,{c} 34%,white),color-mix(in srgb,{c} 9%,white) 75%)"
+		>
+			<span class="block overflow-hidden rounded-t-lg bg-white shadow-[0_8px_24px_-6px] shadow-slate-900/25 ring-1 ring-slate-900/10">
+				<Thumb path={shot} alt="screenshot" natural dim={Boolean(r.deletedAt)} class="transition-transform duration-500 group-hover:scale-[1.02]" />
+			</span>
 			<!-- bayangan bawah: tanda screenshot panjang dipotong -->
 			<span class="pointer-events-none absolute inset-x-0 bottom-0 h-10 bg-gradient-to-t from-slate-900/10 to-transparent"></span>
+		</a>
+	{:else if r.url}
+		<!-- tanpa screenshot: banner warna platform (YouTube: thumbnail videonya) -->
+		<a
+			href={href ?? r.url}
+			target={href ? undefined : '_blank'}
+			class="relative mx-4 flex items-end overflow-hidden rounded-xl p-3.5 text-white {yt ? 'aspect-video' : 'h-24'}"
+			style="background:linear-gradient(135deg,{c},color-mix(in srgb,{c} 50%,#6d28d9))"
+		>
+			{#if yt}
+				<img src="https://i.ytimg.com/vi/{yt}/hqdefault.jpg" alt="" loading="lazy" class="absolute inset-0 size-full object-cover transition-transform duration-500 group-hover:scale-[1.03] {r.deletedAt ? 'opacity-50 grayscale' : ''}" />
+				<span class="absolute inset-0 bg-gradient-to-t from-slate-950/70 via-slate-950/10 to-transparent"></span>
+				<span class="absolute top-1/2 left-1/2 flex size-12 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-red-600 shadow-lg ring-4 ring-white/25 transition group-hover:scale-110"><Play class="size-5 translate-x-px fill-white" /></span>
+			{:else}
+				<svg viewBox="0 0 24 24" fill="#fff" class="absolute -right-4 -bottom-6 size-32 rotate-[-12deg] opacity-15 transition-transform duration-500 group-hover:rotate-0" aria-hidden="true"><path d={BRAND_PATHS[r.platform]} /></svg>
+				<span class="absolute inset-0 opacity-20" style="background-image:radial-gradient(#fff 1px,transparent 1px);background-size:14px 14px"></span>
+			{/if}
+			<span class="relative flex items-center gap-1.5 rounded-full bg-white/20 px-2.5 py-1 text-xs font-medium ring-1 ring-white/30 backdrop-blur-sm">
+				<Eye class="size-3.5" /> Lihat postingan asli
+			</span>
 		</a>
 	{/if}
 

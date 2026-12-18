@@ -80,7 +80,7 @@
 		for (const r of rows) {
 			const c = h.indexOf(Math.min(...h));
 			out[c].push(r);
-			h[c] += r.screenshotPath ? 2.6 : 1;
+			h[c] += r.screenshotPath ? 2.6 : r.url ? (r.platform === 'youtube' ? 1.9 : 1.5) : 1;
 		}
 		return out;
 	});

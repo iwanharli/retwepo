@@ -24,6 +24,7 @@
 	import Badge from '#lib/components/Badge.svelte';
 	import EmptyState from '#lib/components/EmptyState.svelte';
 	import ReadinessAlert from '#lib/components/ReadinessAlert.svelte';
+	import EngagementSummary from '#lib/components/EngagementSummary.svelte';
 	import { ACCOUNT_STATUS, PLATFORMS, fmtDate, fmtNum } from '#lib/constants.js';
 
 	let { data } = $props();
@@ -190,6 +191,10 @@
 			</div>
 		</div>
 	</a>
+</div>
+
+<div class="mt-6 lg:mt-8">
+	<EngagementSummary e={data.engagement} title="Engagement postinganmu" sub={periodText} goneHref="{recapsHref(data.range.from, data.range.to)}&evidence=gone" />
 </div>
 
 <div class="mt-6 grid gap-6 lg:mt-8 xl:grid-cols-3">

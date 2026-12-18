@@ -5,6 +5,7 @@ import { TZ, parsePlatforms } from '#lib/constants.js';
 import { platformCond } from '#lib/server/filters.js';
 import { listCampaigns } from '#lib/server/campaigns.js';
 import { missingProfile } from '#lib/server/profile.js';
+import { engagementSummary } from '#lib/server/stats.js';
 
 const iso = (d) => d.toISOString();
 
@@ -78,7 +79,11 @@ export async function load({ locals, url }) {
 		SELECT count(*)::int AS deleted_recent FROM recaps
 		WHERE user_id = ${uid} AND deleted_at >= now() - interval '30 days'`);
 
+	// engagement postingan X & YouTube milik user di periode & filter yang sama
+	const engagement = await engagementSummary(sql`AND r.user_id = ${uid} ${F}`, range.start, range.end);
+
 	return {
+		engagement,
 		deletedRecent: deleted_recent,
 		counts,
 		last7,

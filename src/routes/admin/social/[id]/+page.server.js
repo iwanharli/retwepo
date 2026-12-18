@@ -6,6 +6,7 @@ import { parseRange, dayList } from '#lib/server/dates.js';
 import { listRecaps, pageNum } from '#lib/server/recaps.js';
 import { accountActions } from '#lib/server/admin-actions.js';
 import { TZ } from '#lib/constants.js';
+import { engagementSummary } from '#lib/server/stats.js';
 
 export async function load({ params, url }) {
 	const id = Number(params.id) || 0;
@@ -21,7 +22,7 @@ export async function load({ params, url }) {
 	const range = parseRange(url);
 	const [start, end] = [range.start.toISOString(), range.end.toISOString()];
 
-	const [summary, daily, history, recent] = await Promise.all([
+	const [summary, daily, history, recent, engagement] = await Promise.all([
 		db.execute(sql`
 			SELECT count(*)::int AS total,
 				count(*) FILTER (WHERE posted_at >= ${start} AND posted_at < ${end})::int AS in_range,
@@ -41,7 +42,8 @@ export async function load({ params, url }) {
 			FROM admin_logs l LEFT JOIN users a ON a.id = l.admin_id
 			WHERE l.target_type = 'account' AND l.target_id = ${id}
 			ORDER BY l.created_at DESC LIMIT 20`),
-		listRecaps(and(isNull(recaps.deletedAt), eq(recaps.socialAccountId, id)), pageNum(url), 12)
+		listRecaps(and(isNull(recaps.deletedAt), eq(recaps.socialAccountId, id)), pageNum(url), 12),
+		engagementSummary(sql`AND r.social_account_id = ${id}`, range.start, range.end)
 	]);
 
 	const days = dayList(range.from, range.to);
@@ -54,6 +56,7 @@ export async function load({ params, url }) {
 	return {
 		account,
 		summary,
+		engagement,
 		days,
 		series,
 		history: [...history],

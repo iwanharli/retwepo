@@ -37,7 +37,7 @@
 	dateChildren={dateFilters}
 	chips={filterUser || filterAccount ? chips : null}
 >
-	<FilterSelect name="evidence" value={f.evidence ?? ''} all="Semua bukti" options={[['url', 'Ada URL'], ['shot', 'Ada screenshot'], ['dup', 'URL duplikat']]} />
+	<FilterSelect name="evidence" value={f.evidence ?? ''} all="Semua bukti" options={[['url', 'Ada URL'], ['shot', 'Ada screenshot'], ['dup', 'URL duplikat'], ['gone', 'Postingan tidak ditemukan']]} />
 </FilterBar>
 
 {#snippet mainFilters(submit)}

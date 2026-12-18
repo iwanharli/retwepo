@@ -1,6 +1,6 @@
 <script>
-	import { Link2, ImageIcon, Minus } from '@lucide/svelte';
-	import { fmtDate } from '#lib/constants.js';
+	import { Link2, ImageIcon, Minus, SearchX } from '@lucide/svelte';
+	import { fmtDate, fmtCompact, fmtNum } from '#lib/constants.js';
 	import PlatformTag from './PlatformTag.svelte';
 	import UrlIssueBadge from './UrlIssueBadge.svelte';
 	import Thumb from './Thumb.svelte';
@@ -24,6 +24,8 @@
 				{#if showOwner}<SortTh key="user" label="User" {sort} class="w-44" />{/if}
 				<SortTh key="url" label="URL" {sort} />
 				<SortTh key="note" label="Catatan" {sort} class="hidden w-56 2xl:table-cell" />
+				<SortTh key="views" label="Views" {sort} defaultDir="desc" align="right" class="w-24" />
+				<SortTh key="likes" label="Likes" {sort} defaultDir="desc" align="right" class="w-24" />
 				<SortTh key="posted" label="Waktu posting" {sort} defaultDir="desc" class="w-40" />
 				{#if actions}<th class="w-44 text-right">Aksi</th>{/if}
 			</tr>
@@ -54,6 +56,13 @@
 						{:else}<Minus class="size-4 text-slate-300" />{/if}
 					</td>
 					<td class="hidden max-w-44 truncate text-slate-600 2xl:table-cell" data-label="Catatan">{r.note ?? ''}</td>
+					{#if r.engState === 'notfound'}
+						<td colspan="2" class="text-right" data-label="Engagement"><span class="inline-flex items-center gap-1 text-xs font-medium text-rose-600" title="Postingan tidak ditemukan saat engagement diambil"><SearchX class="size-3.5" /> Tidak ditemukan</span></td>
+					{:else}
+						{#each [r.views, r.likes] as v, i (i)}
+							<td class="text-right tabular-nums {v === null || v === undefined ? 'text-slate-300' : 'font-medium'}" data-label={i ? 'Likes' : 'Views'} title={v === null || v === undefined ? '' : fmtNum(v)}>{v === null || v === undefined ? '—' : fmtCompact(v)}</td>
+						{/each}
+					{/if}
 					<td class="whitespace-nowrap text-slate-500" data-label="Waktu posting">
 						{#if detailBase}<a href="{detailBase}/{r.id}" class="hover:text-brand-600 hover:underline">{fmtDate(r.postedAt, true)}</a>{:else}{fmtDate(r.postedAt, true)}{/if}
 						{#if r.editedAt}<div class="mt-0.5"><EditedBadge at={r.editedAt} compact /></div>{/if}

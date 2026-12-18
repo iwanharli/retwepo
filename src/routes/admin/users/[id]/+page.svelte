@@ -10,6 +10,7 @@
 	import ProfileLink from '#lib/components/ProfileLink.svelte';
 	import RecapCard from '#lib/components/RecapCard.svelte';
 	import RecapMasonry from '#lib/components/RecapMasonry.svelte';
+	import EngagementSummary from '#lib/components/EngagementSummary.svelte';
 	import RecapDrawer from '#lib/components/RecapDrawer.svelte';
 	import RangeFilter from '#lib/components/RangeFilter.svelte';
 	import Pagination from '#lib/components/Pagination.svelte';
@@ -187,6 +188,8 @@
 	<Stat label="Hari aktif" href={recapsHref()} desc="Hari dengan minimal 1 rekap" value="{st.summary.active_days} / {data.range.days}" icon={Clock} tone="emerald" />
 	<Stat label="Total semua" href={recapsHref({}, true)} desc="Seluruh rekap user ini" value={st.summary.total} hint="pertama {fmtDate(st.summary.first_at)}" icon={Layers} tone="amber" />
 </div>
+
+<div class="mt-6"><EngagementSummary e={st.engagement} sub="{data.range.days} hari" goneHref={recapsHref({ evidence: 'gone' })} /></div>
 
 <div class="card mt-6">
 	<Chart option={trend} height="260px" />

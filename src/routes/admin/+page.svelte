@@ -304,8 +304,18 @@
 		]
 	});
 
-	const maxUser = $derived(Math.max(1, ...s.topUsers.map((u) => u.total)));
-	const maxAcc = $derived(Math.max(1, ...s.topAccounts.map((a) => a.total)));
+	// peringkat user & akun: jumlah rekap atau engagement (?rank=views|likes)
+	const metric = (x) => (data.rank === 'total' ? x.total : x[data.rank]);
+	const metricText = (x) => (data.rank === 'total' ? fmtNum(x.total) : fmtCompact(x[data.rank]));
+	const RANKS = [['total', 'Jumlah rekap'], ['views', 'Views'], ['likes', 'Likes']];
+	function rankHref(r) {
+		const u = new URLSearchParams(page.url.search);
+		if (r === 'total') u.delete('rank');
+		else u.set('rank', r);
+		return `?${u}`;
+	}
+	const maxUser = $derived(Math.max(1, ...s.topUsers.map(metric)));
+	const maxAcc = $derived(Math.max(1, ...s.topAccounts.map(metric)));
 </script>
 
 <svelte:head><title>Statistik · Admin Retwepo</title></svelte:head>
@@ -583,10 +593,19 @@
 {/if}
 
 {#if data.tab === 'pengguna'}
+<div class="mb-4 flex flex-wrap items-center gap-2 text-sm">
+	<span class="text-slate-500">Urutkan peringkat:</span>
+	<div class="flex rounded-lg bg-slate-100 p-0.5">
+		{#each RANKS as [r, label] (r)}
+			<a href={rankHref(r)} data-sveltekit-noscroll class="rounded-md px-3 py-1 font-medium transition {data.rank === r ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-800'}">{label}</a>
+		{/each}
+	</div>
+	{#if data.rank !== 'total'}<span class="text-xs text-slate-400">engagement X & YouTube dari rekap periode ini</span>{/if}
+</div>
 <div class="grid gap-6 xl:grid-cols-2">
 	<!-- User teraktif -->
 	<div class="card p-0">
-		{@render head(Trophy, 'User teraktif', 'Peringkat jumlah rekap periode ini', '/admin/members?sort=month&dir=desc', 'bg-amber-50 text-amber-600')}
+		{@render head(Trophy, data.rank === 'total' ? 'User teraktif' : 'User engagement tertinggi', `Peringkat ${RANKS.find(([r]) => r === data.rank)[1].toLowerCase()} periode ini`, '/admin/members?sort=month&dir=desc', 'bg-amber-50 text-amber-600')}
 		<ol class="divide-y divide-slate-100">
 			{#each s.topUsers as u, i}
 				<li>
@@ -600,16 +619,16 @@
 						<div class="min-w-0 flex-1">
 							<div class="flex items-baseline justify-between gap-2">
 								<span class="truncate font-medium text-slate-900">{u.nickname ?? u.email}</span>
-								<span class="shrink-0 text-base font-semibold tabular-nums">{fmtNum(u.total)}</span>
+								<span class="shrink-0 text-base font-semibold tabular-nums" title={fmtNum(metric(u))}>{metricText(u)}</span>
 							</div>
-							<div class="mt-1.5 flex h-1.5 overflow-hidden rounded-full bg-slate-100" style="width:{Math.max(8, (u.total / maxUser) * 100)}%">
+							<div class="mt-1.5 flex h-1.5 overflow-hidden rounded-full bg-slate-100" style="width:{Math.max(8, (metric(u) / maxUser) * 100)}%">
 								<div class="bg-brand-500" style="width:{(u.posts / u.total) * 100}%"></div>
 								<div class="bg-sky-400" style="width:{(u.replies / u.total) * 100}%"></div>
 							</div>
 							<div class="mt-1 flex gap-3 text-xs text-slate-500">
 								<span><span class="mr-1 inline-block size-1.5 rounded-full bg-brand-500 align-middle"></span>{u.posts} post</span>
 								<span><span class="mr-1 inline-block size-1.5 rounded-full bg-sky-400 align-middle"></span>{u.replies} panel</span>
-								<span class="ml-auto">{u.active_days} hari aktif</span>
+								<span class="ml-auto">{data.rank === 'total' ? `${u.active_days} hari aktif` : `${u.total} rekap`}</span>
 							</div>
 						</div>
 					<a href="/admin/members/{u.id}" class="btn btn-soft-brand btn-sm shrink-0" title="Lihat detail"><Eye /> Detail</a></div>
@@ -622,7 +641,7 @@
 
 	<!-- Akun sosmed teraktif -->
 	<div class="card p-0">
-		{@render head(Flame, 'Akun sosmed teraktif', 'Akun dengan rekap terbanyak periode ini', '/admin/social?sort=month&dir=desc', 'bg-rose-50 text-rose-600')}
+		{@render head(Flame, data.rank === 'total' ? 'Akun sosmed teraktif' : 'Akun engagement tertinggi', data.rank === 'total' ? 'Akun dengan rekap terbanyak periode ini' : `Peringkat ${data.rank} periode ini`, '/admin/social?sort=month&dir=desc', 'bg-rose-50 text-rose-600')}
 		<ol class="divide-y divide-slate-100">
 			{#each s.topAccounts as a, i}
 				<li>
@@ -640,15 +659,15 @@
 						<div class="min-w-0 flex-1">
 							<div class="flex items-baseline justify-between gap-2">
 								<span class="truncate font-medium text-slate-900">@{a.username}</span>
-								<span class="shrink-0 text-base font-semibold tabular-nums">{fmtNum(a.total)}</span>
+								<span class="shrink-0 text-base font-semibold tabular-nums" title={fmtNum(metric(a))}>{metricText(a)}</span>
 							</div>
 							<div class="mt-1.5 h-1.5 overflow-hidden rounded-full bg-slate-100">
-								<div class="h-full rounded-full" style="width:{(a.total / maxAcc) * 100}%;background:{PLATFORMS[a.platform].color}"></div>
+								<div class="h-full rounded-full" style="width:{(metric(a) / maxAcc) * 100}%;background:{PLATFORMS[a.platform].color}"></div>
 							</div>
 							<div class="mt-1 flex items-center gap-1.5 text-xs text-slate-500">
 								<Avatar user={{ nickname: a.nickname, email: a.email, avatarUrl: a.avatar_url }} size={16} />
 								<span class="truncate">{a.nickname ?? a.email}</span>
-								<span class="ml-auto shrink-0">{a.posts} post · {a.replies} panel</span>
+								<span class="ml-auto shrink-0">{data.rank === 'total' ? `${a.posts} post · ${a.replies} panel` : `${a.total} rekap`}</span>
 							</div>
 						</div>
 					</a>

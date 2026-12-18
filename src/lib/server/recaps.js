@@ -32,7 +32,7 @@ export function recapFilters(url, { userId = null, defaultDays = null } = {}) {
 		hfrom: clockValue(p.get('hfrom')),
 		hto: clockValue(p.get('hto')),
 		type: ['post', 'reply'].includes(p.get('type')) ? p.get('type') : null,
-		evidence: ['url', 'shot', 'dup'].includes(p.get('evidence')) ? p.get('evidence') : null,
+		evidence: ['url', 'shot', 'dup', 'gone'].includes(p.get('evidence')) ? p.get('evidence') : null,
 		from: useDefault ? addDays(ymd(), -(defaultDays - 1)) : DATE_RE.test(p.get('from') ?? '') ? p.get('from') : null,
 		to: useDefault ? ymd() : DATE_RE.test(p.get('to') ?? '') ? p.get('to') : null,
 		q: (p.get('q') ?? '').trim().slice(0, 100),
@@ -61,6 +61,8 @@ export function recapFilters(url, { userId = null, defaultDays = null } = {}) {
 	if (f.evidence === 'shot') where.push(isNotNull(recaps.screenshotPath));
 	if (f.evidence === 'dup')
 		where.push(sql`EXISTS (SELECT 1 FROM active_recaps d WHERE d.url_key = ${recaps.urlKey} AND d.id <> ${recaps.id})`);
+	// postingan asli tidak ditemukan saat engagement diambil (dihapus / privat / URL salah)
+	if (f.evidence === 'gone') where.push(sql`EXISTS (SELECT 1 FROM recap_engagement e WHERE e.recap_id = ${recaps.id} AND e.state = 'notfound')`);
 	if (f.from) where.push(gte(recaps.postedAt, startOfDay(f.from)));
 	if (f.to) where.push(lt(recaps.postedAt, startOfDay(addDays(f.to, 1))));
 	if (f.q) {
@@ -131,7 +133,9 @@ const RECAP_COLUMNS = {
 	account: { expr: socialAccounts.username, dir: 'asc' },
 	user: { expr: sql`lower(coalesce(${users.nickname}, ${users.email}))`, dir: 'asc' },
 	url: { expr: recaps.url, dir: 'asc' },
-	note: { expr: recaps.note, dir: 'asc' }
+	note: { expr: recaps.note, dir: 'asc' },
+	views: { expr: recapEngagement.views, dir: 'desc' },
+	likes: { expr: recapEngagement.likes, dir: 'desc' }
 };
 
 /** Urutan rekap dari ?sort=&dir= (default: waktu posting terbaru) */

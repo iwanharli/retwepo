@@ -14,7 +14,9 @@ const pf = (platforms, campaign) => sql`${platformCond(platforms)} ${campaign ? 
 const iso = (d) => d.toISOString();
 
 export async function adminStats(range) {
-	const { from, to, platforms = [], campaign = null } = range;
+	const { from, to, platforms = [], campaign = null, rank = 'total' } = range;
+	// urutan peringkat user & akun: jumlah rekap, atau engagement (views / likes) rekap periode ini
+	const rankBy = sql.raw(rank === 'views' ? 'views DESC, total DESC' : rank === 'likes' ? 'likes DESC, total DESC' : 'total DESC');
 	// rentang satu hari → tren per jam (24 titik), selain itu per hari
 	const hourly = from === to;
 	const bucketFmt = hourly ? 'HH24' : 'YYYY-MM-DD';
@@ -76,19 +78,25 @@ export async function adminStats(range) {
 					count(*)::int AS total,
 					count(*) FILTER (WHERE r.type = 'post')::int AS posts,
 					count(*) FILTER (WHERE r.type = 'reply')::int AS replies,
-					count(DISTINCT (r.posted_at AT TIME ZONE ${TZ})::date)::int AS active_days
+					count(DISTINCT (r.posted_at AT TIME ZONE ${TZ})::date)::int AS active_days,
+					coalesce(sum(e.views), 0)::float8 AS views,
+					coalesce(sum(e.likes), 0)::float8 AS likes
 				FROM active_recaps r JOIN social_accounts a ON a.id = r.social_account_id JOIN users u ON u.id = r.user_id
+				LEFT JOIN recap_engagement e ON e.recap_id = r.id
 				WHERE r.posted_at >= ${start} AND r.posted_at < ${end} ${P}
-				GROUP BY u.id ORDER BY total DESC LIMIT 10`),
+				GROUP BY u.id ORDER BY ${rankBy} LIMIT 10`),
 
 			rows(sql`
 				SELECT a.id, a.platform, a.username, u.id AS user_id, u.nickname, u.email, u.avatar_url, u.status AS user_status,
 					count(*)::int AS total,
 					count(*) FILTER (WHERE r.type = 'post')::int AS posts,
-					count(*) FILTER (WHERE r.type = 'reply')::int AS replies
+					count(*) FILTER (WHERE r.type = 'reply')::int AS replies,
+					coalesce(sum(e.views), 0)::float8 AS views,
+					coalesce(sum(e.likes), 0)::float8 AS likes
 				FROM active_recaps r JOIN social_accounts a ON a.id = r.social_account_id JOIN users u ON u.id = a.user_id
+				LEFT JOIN recap_engagement e ON e.recap_id = r.id
 				WHERE r.posted_at >= ${start} AND r.posted_at < ${end} ${P}
-				GROUP BY a.id, u.id ORDER BY total DESC LIMIT 10`),
+				GROUP BY a.id, u.id ORDER BY ${rankBy} LIMIT 10`),
 
 			rows(sql`
 				SELECT to_char(date_trunc('week', registered_at AT TIME ZONE ${TZ}), 'YYYY-MM-DD') AS week, count(*)::int AS n
@@ -237,10 +245,29 @@ export async function campaignStats(range) {
 }
 
 /** Statistik satu user (halaman detail admin) */
+/**
+ * Ringkasan engagement rekap X & YouTube ber-URL dalam rentang. where: kondisi tambahan (alias r = rekap, a = akun).
+ * eligible = rekap yang bisa dipantau, tracked = sudah terambil, notfound = postingan tidak ditemukan
+ */
+export function engagementSummary(where, start, end) {
+	return one(sql`
+		SELECT count(*)::int AS eligible,
+			count(e.recap_id) FILTER (WHERE e.state = 'ok')::int AS tracked,
+			count(e.recap_id) FILTER (WHERE e.state = 'notfound')::int AS notfound,
+			coalesce(sum(e.views), 0)::float8 AS views,
+			coalesce(sum(e.likes), 0)::float8 AS likes,
+			coalesce(sum(e.reposts), 0)::float8 AS reposts,
+			coalesce(sum(e.replies), 0)::float8 AS replies
+		FROM active_recaps r JOIN social_accounts a ON a.id = r.social_account_id
+		LEFT JOIN recap_engagement e ON e.recap_id = r.id
+		WHERE r.posted_at >= ${iso(start)} AND r.posted_at < ${iso(end)} AND r.url IS NOT NULL
+			AND a.platform IN ('twitter', 'youtube') ${where}`);
+}
+
 export async function userStats(userId, range) {
 	const { from, to } = range;
 	const [start, end] = [iso(range.start), iso(range.end)];
-	const [daily, perAccount, summary] = await Promise.all([
+	const [daily, perAccount, summary, engagement] = await Promise.all([
 		rows(sql`
 			SELECT to_char(posted_at AT TIME ZONE ${TZ}, 'YYYY-MM-DD') AS day, type, count(*)::int AS n
 			FROM active_recaps WHERE user_id = ${userId} AND posted_at >= ${start} AND posted_at < ${end}
@@ -259,7 +286,8 @@ export async function userStats(userId, range) {
 				count(*) FILTER (WHERE type = 'reply' AND posted_at >= ${start} AND posted_at < ${end})::int AS replies,
 				count(DISTINCT (posted_at AT TIME ZONE ${TZ})::date) FILTER (WHERE posted_at >= ${start} AND posted_at < ${end})::int AS active_days,
 				min(posted_at) AS first_at, max(posted_at) AS last_at
-			FROM active_recaps WHERE user_id = ${userId}`)
+			FROM active_recaps WHERE user_id = ${userId}`),
+		engagementSummary(sql`AND r.user_id = ${userId}`, range.start, range.end)
 	]);
 
 	const days = dayList(from, to);
@@ -268,5 +296,5 @@ export async function userStats(userId, range) {
 		const i = days.indexOf(r.day);
 		if (i >= 0) series[r.type][i] = r.n;
 	}
-	return { days, series, perAccount, summary };
+	return { days, series, perAccount, summary, engagement };
 }

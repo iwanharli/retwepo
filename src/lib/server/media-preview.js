@@ -63,9 +63,9 @@ export function fromFxTwitter(body) {
 	};
 }
 
-async function cached(key, load) {
+async function cached(key, load, failTtl = TTL_FAIL) {
 	const hit = cache.get(key);
-	if (hit && Date.now() - hit.at < (hit.state === 'error' ? TTL_FAIL : TTL)) return hit;
+	if (hit && Date.now() - hit.at < (hit.state === 'error' ? failTtl : TTL)) return hit;
 	let entry;
 	try {
 		entry = { at: Date.now(), ...(await load()) };
@@ -114,8 +114,9 @@ export const resolveShare = (url) =>
 			// crawler pratinjau link langsung diberi pengalihan ke postingan aslinya
 			const res = await get(at.href, 'facebookexternalhit/1.1');
 			const next = res.status >= 300 && res.status < 400 ? res.headers.get('location') : null;
-			if (!next) return hop ? { state: 'ok', url: at.href } : { state: 'notfound' };
+			// tanpa pengalihan di langkah pertama: 404/410 = link mati; selain itu platform sedang membatasi → coba lagi nanti
+			if (!next) return hop ? { state: 'ok', url: at.href } : { state: res.status === 404 || res.status === 410 ? 'notfound' : 'error' };
 			at = new URL(next, at);
 		}
 		return { state: 'notfound' };
-	});
+	}, 60000);

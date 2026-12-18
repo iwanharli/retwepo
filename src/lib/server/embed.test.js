@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { embedFor, youtubeId, isShareLink } from '../embed.js';
-import { fromFxTwitter } from './media-preview.js';
+import { fromFxTwitter, resolveShare } from './media-preview.js';
 
 test('embedFor: tiap platform → embed resmi / fxtwitter', () => {
 	assert.deepEqual(embedFor('twitter', 'https://x.com/jack/status/20?s=20'), { kind: 'x', id: '20' });
@@ -37,4 +37,20 @@ test('fromFxTwitter: teks, penulis, media; tanpa tweet → null', () => {
 	assert.equal(post.stats.views, null);
 	assert.equal(fromFxTwitter({ tweet: { replying_to: 'b', replying_to_status: '42' } }).replyingToStatus, '42');
 	assert.equal(fromFxTwitter({ code: 404 }), null);
+});
+
+test('resolveShare: dibatasi platform = error (dicoba lagi), 404 = notfound, redirect = URL asli', async () => {
+	const real = globalThis.fetch;
+	const reply = { a: [200], b: [404], c: [302, 'https://www.threads.com/@u/post/P1?xmt=1'] };
+	globalThis.fetch = async (u) => {
+		const [status, location] = reply[new URL(u).pathname.split('/')[2]] ?? [200];
+		return new Response(null, { status, headers: location ? { location } : {} });
+	};
+	try {
+		assert.equal((await resolveShare('https://www.threads.com/share/a')).state, 'error');
+		assert.equal((await resolveShare('https://www.threads.com/share/b')).state, 'notfound');
+		assert.deepEqual(await resolveShare('https://www.threads.com/share/c').then(({ state, url }) => ({ state, url })), { state: 'ok', url: 'https://www.threads.com/@u/post/P1?xmt=1' });
+	} finally {
+		globalThis.fetch = real;
+	}
 });

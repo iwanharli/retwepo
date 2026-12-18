@@ -16,10 +16,13 @@
 	const label = $derived(PLATFORMS[platform]?.label ?? 'sumber');
 	const SLOW_MS = 12000;
 
+	let attempt = $state(0); // "Coba lagi" → muat ulang
+
 	// link share → URL asli
 	let resolved = $state(null); // { state, url } | null
 	$effect(() => {
 		const u = url;
+		attempt;
 		resolved = null;
 		if (!isShareLink(u)) return;
 		let live = true;
@@ -35,7 +38,6 @@
 
 	// cek di server: X → isi post; YouTube → video masih ada & boleh disematkan
 	let check = $state(null);
-	let attempt = $state(0); // "Coba lagi" → muat ulang
 	const checkUrl = $derived(embed?.kind === 'x' ? `/app/media/x/${embed.id}` : platform === 'youtube' && embed ? `/app/media/youtube/${youtubeId(realUrl)}` : null);
 	$effect(() => {
 		const u = checkUrl;
@@ -51,11 +53,17 @@
 	});
 
 	const status = $derived(
-		sharing && !resolved ? 'checking' : !embed ? 'none' : checkUrl && !check ? 'checking' : (check?.state ?? 'ok')
+		sharing && !resolved
+			? 'checking'
+			: sharing && resolved.state !== 'ok'
+				? resolved.state === 'notfound' ? 'notfound' : 'failed'
+				: !embed
+					? 'none'
+					: checkUrl && !check ? 'checking' : (check?.state ?? 'ok')
 	);
 	// iframe: embed platform; X hanya bila fxtwitter gagal
 	const frame = $derived(
-		['checking', 'none', 'notfound', 'blocked'].includes(status)
+		['checking', 'none', 'notfound', 'blocked', 'failed'].includes(status)
 			? null
 			: embed.kind === 'iframe'
 				? embed
@@ -90,6 +98,8 @@
 				}
 			}
 			if (d?.type === 'MEASURE' && d.details?.height > 100) measured = Math.ceil(d.details.height); // Instagram, Threads
+			const x = d?.['twttr.embed'];
+			if (x?.method === 'twttr.private.resize' && x.params?.[0]?.height > 100) measured = Math.ceil(x.params[0].height); // embed resmi X
 			if (d?.['x-tiktok-player'] && (d.type === 'onError' || d.type === 'onPlayerError')) failed = true;
 		};
 		window.addEventListener('message', onmessage);
@@ -176,7 +186,7 @@
 <div class="flex min-h-0 w-full flex-col overflow-hidden bg-[#05080d] text-slate-100">
 	{#if status === 'checking'}
 		<div class="flex min-h-80 items-center justify-center gap-2 text-sm text-slate-400"><LoaderCircle class="size-4 animate-spin" /> Memuat postingan asli…</div>
-	{:else if status === 'none' || status === 'notfound' || status === 'blocked'}
+	{:else if status === 'none' || status === 'notfound' || status === 'blocked' || status === 'failed'}
 		{@render notice(status)}
 	{:else if frame}
 		<div class="scroll-thin relative min-h-0 overflow-y-auto">

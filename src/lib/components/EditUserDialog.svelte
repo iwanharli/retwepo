@@ -6,6 +6,7 @@
 	import { UserPen, X, UserRound, Wallet, Smartphone, LoaderCircle, CircleAlert, Save, ArrowDown, Check } from '@lucide/svelte';
 	import { EWALLETS } from '#lib/constants.js';
 	import { toastResult } from '#lib/toast.svelte.js';
+	import PickSelect from './PickSelect.svelte';
 
 	/** u: data user (nickname, ewalletProvider, ewalletNumber, role) */
 	let { u } = $props();
@@ -80,13 +81,7 @@
 					<div class="grid gap-4 sm:grid-cols-5">
 						<div class="sm:col-span-2">
 							<label class="label" for="eu-ewp">E-wallet {#if u.role === 'admin'}<span class="font-normal text-slate-400">· opsional</span>{/if}</label>
-							<div class="relative">
-								<Wallet class="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-slate-400" />
-								<select id="eu-ewp" name="ewalletProvider" class="input pl-9" bind:value={provider}>
-									<option value="">Pilih…</option>
-									{#each EWALLETS as w}<option value={w}>{w}</option>{/each}
-								</select>
-							</div>
+							<PickSelect variant="form" id="eu-ewp" name="ewalletProvider" icon={Wallet} bind:value={provider} options={EWALLETS.map((w) => [w, w])} />
 						</div>
 						<div class="sm:col-span-3">
 							<label class="label" for="eu-ewn">Nomor e-wallet</label>

@@ -1,4 +1,5 @@
 <script>
+	import DateInput from '#lib/components/DateInput.svelte';
 	import { untrack } from 'svelte';
 	import { page } from '$app/state';
 	import { Download, FileSpreadsheet, ListChecks, Wallet, Megaphone, Users, AtSign, Hash, Layers, CalendarDays, SlidersHorizontal, Columns3, X, Info, FileText, Eye, LoaderCircle, Check } from '@lucide/svelte';
@@ -209,8 +210,8 @@
 			<div class="flex flex-col gap-3 lg:col-span-2">
 				<span class="block text-xs font-semibold tracking-wide text-slate-500 uppercase">Atau tentukan sendiri</span>
 				<div class="grid grid-cols-2 gap-2">
-					<label class="block"><span class="mb-1 block text-xs text-slate-500">Dari</span><input class="input {activeRange === null ? 'border-brand-400 ring-2 ring-brand-500/15' : ''}" type="date" name="from" bind:value={from} /></label>
-					<label class="block"><span class="mb-1 block text-xs text-slate-500">Sampai</span><input class="input {activeRange === null ? 'border-brand-400 ring-2 ring-brand-500/15' : ''}" type="date" name="to" bind:value={to} /></label>
+					<div><span class="mb-1 block text-xs text-slate-500">Dari</span><DateInput name="from" label="Dari tanggal" bind:value={from} active={activeRange === null} /></div>
+					<div><span class="mb-1 block text-xs text-slate-500">Sampai</span><DateInput name="to" label="Sampai tanggal" bind:value={to} active={activeRange === null} /></div>
 				</div>
 				<div class="mt-auto flex items-center gap-3 rounded-xl bg-brand-50/70 px-4 py-3 ring-1 ring-brand-100">
 					<span class="flex size-9 shrink-0 items-center justify-center rounded-lg bg-white text-brand-600 shadow-sm"><CalendarDays class="size-[18px]" /></span>

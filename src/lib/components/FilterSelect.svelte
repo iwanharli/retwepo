@@ -3,6 +3,7 @@
 	import { Hash } from '@lucide/svelte';
 	import { PLATFORMS } from '#lib/constants.js';
 	import PlatformIcon from './PlatformIcon.svelte';
+	import PickSelect from './PickSelect.svelte';
 
 	/**
 	 * Pilihan filter di dalam drawer FilterBar.
@@ -64,9 +65,6 @@
 			{/each}
 		</div>
 	{:else}
-		<select {name} bind:value={current} class="input w-full {current ? 'border-brand-400 bg-brand-50 font-medium text-brand-700 ring-2 ring-brand-500/15' : ''}">
-			<option value="">{all}</option>
-			{#each options as [v, l]}<option value={String(v)}>{l}</option>{/each}
-		</select>
+		<PickSelect variant="form" {name} bind:value={current} {all} label={title} {options} />
 	{/if}
 </div>

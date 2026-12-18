@@ -6,7 +6,7 @@
 	import Avatar from '#lib/components/Avatar.svelte';
 	import { ChartLine, ChartPie, ChartBarStacked, Trophy, Flame, Grid3x3, ChartColumn, UserPlus, MoonStar, ArrowRight, PartyPopper, Eye, Layers, FileText, Reply, UserCheck, CalendarDays, Gauge, Users, Activity, AtSign, Image, Link2, LayoutDashboard, Clock, Megaphone, Hash, TrendingUp, TrendingDown, BadgeCheck, ShieldCheck, TriangleAlert, X } from '@lucide/svelte';
 	import { page } from '$app/state';
-	import { fly } from 'svelte/transition';
+	import { slide } from 'svelte/transition';
 	import CampaignBadge from '#lib/components/CampaignBadge.svelte';
 	import { PLATFORMS, fmtDate, fmtNum, adminUserHref, daysAgoWib } from '#lib/constants.js';
 
@@ -335,22 +335,18 @@
 
 {#if data.tab === 'ringkasan'}
 {#if showPending}
-	<!-- notifikasi pojok kanan atas; ditutup = tidak muncul lagi sampai jumlahnya berubah -->
-	<div
-		role="alert"
-		transition:fly={{ x: 40, duration: 250 }}
-		class="fixed top-20 right-4 z-40 w-[calc(100%-2rem)] max-w-sm rounded-2xl border border-amber-200 bg-white p-4 shadow-xl ring-4 ring-amber-500/10"
-	>
-		<div class="flex items-start gap-3">
+	<!-- banner di atas ringkasan; ditutup = tidak muncul lagi sampai jumlahnya berubah -->
+	<div role="alert" transition:slide={{ duration: 200 }} class="mb-5 rounded-2xl border border-amber-200 bg-amber-50/70 px-4 py-3">
+		<div class="flex items-center gap-3">
 			<span class="flex size-9 shrink-0 items-center justify-center rounded-full bg-amber-100 text-amber-600"><TriangleAlert class="size-[18px]" /></span>
-			<div class="min-w-0 flex-1">
+			<div class="flex min-w-0 flex-1 flex-wrap items-center gap-x-5 gap-y-1">
 				<p class="text-sm font-semibold text-slate-900">Perlu ditinjau</p>
-				<ul class="mt-1.5 space-y-1 text-sm">
+				<ul class="flex flex-wrap gap-x-5 gap-y-1 text-sm">
 					{#if s.totals.pending_users}<li><a href="/admin/users?status=pending" class="font-medium text-amber-700 hover:underline">{fmtNum(s.totals.pending_users)} pendaftaran user baru →</a></li>{/if}
 					{#if s.totals.pending_accounts}<li><a href="/admin/accounts" class="font-medium text-amber-700 hover:underline">{fmtNum(s.totals.pending_accounts)} pengajuan akun sosmed →</a></li>{/if}
 				</ul>
 			</div>
-			<button type="button" class="-mt-1 -mr-1 rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600" onclick={dismissPending} aria-label="Tutup"><X class="size-4" /></button>
+			<button type="button" class="rounded-lg p-1.5 text-slate-400 hover:bg-amber-100 hover:text-slate-600" onclick={dismissPending} aria-label="Tutup"><X class="size-4" /></button>
 		</div>
 	</div>
 {/if}
@@ -395,8 +391,8 @@
 			</div>
 		</div>
 	</a>
-	<Stat label="Postingan" href={recapsHref({ type: 'post' })} desc="Konten yang diunggah sendiri oleh user" value={k.posts} prev={data.stats.prev.posts} icon={FileText} tone="violet" />
-	<Stat label="Panel" href={recapsHref({ type: 'reply' })} desc="Reply, like, retweet & share di postingan lain" value={k.replies} prev={data.stats.prev.replies} icon={Reply} tone="sky" />
+	<Stat label="Postingan" href={recapsHref({ type: 'post' })} desc="Konten yang diunggah sendiri oleh user" value={k.posts} prev={data.stats.prev.posts} share={pct(k.posts, k.total)} icon={FileText} tone="violet" />
+	<Stat label="Panel" href={recapsHref({ type: 'reply' })} desc="Reply, like, retweet & share di postingan lain" value={k.replies} prev={data.stats.prev.replies} share={pct(k.replies, k.total)} icon={Reply} tone="sky" />
 </div>
 
 <!-- 2. siapa yang bekerja -->

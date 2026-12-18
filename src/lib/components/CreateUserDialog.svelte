@@ -7,6 +7,7 @@
 	import { EWALLETS } from '#lib/constants.js';
 	import { toastResult } from '#lib/toast.svelte.js';
 	import AccountRows from './AccountRows.svelte';
+	import PickSelect from './PickSelect.svelte';
 
 	let open = $state(false);
 	let role = $state('user');
@@ -103,13 +104,7 @@
 							</div>
 							<div>
 								<label class="label" for="cu-ewp">E-wallet {#if role === 'admin'}<span class="font-normal text-slate-400">· opsional</span>{/if}</label>
-								<div class="relative">
-									<Wallet class="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-slate-400" />
-									<select id="cu-ewp" name="ewalletProvider" class="input pl-9" required={role === 'user'}>
-										<option value="">Pilih…</option>
-										{#each EWALLETS as w}<option value={w}>{w}</option>{/each}
-									</select>
-								</div>
+								<PickSelect variant="form" id="cu-ewp" name="ewalletProvider" icon={Wallet} required={role === 'user'} options={EWALLETS.map((w) => [w, w])} />
 							</div>
 							<div>
 								<label class="label" for="cu-ewn">Nomor e-wallet</label>

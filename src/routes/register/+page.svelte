@@ -4,6 +4,7 @@
 	import { UserRound, Wallet, Smartphone, Link2, Send, LoaderCircle, LogOut, CircleAlert, Check, Info } from '@lucide/svelte';
 	import { EWALLETS } from '#lib/constants.js';
 	import AccountRows from '#lib/components/AccountRows.svelte';
+	import PickSelect from '#lib/components/PickSelect.svelte';
 	import AuthLayout from '#lib/components/AuthLayout.svelte';
 	import Avatar from '#lib/components/Avatar.svelte';
 	import Flash from '#lib/components/Flash.svelte';
@@ -87,13 +88,7 @@
 			<div class="grid gap-4 sm:grid-cols-5">
 				<div class="sm:col-span-2">
 					<label class="label" for="ewp">Penyedia</label>
-					<div class="relative">
-						<Wallet class="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-slate-400" />
-						<select class="input pl-9" id="ewp" name="ewalletProvider" bind:value={ewProvider} required>
-							<option value="" disabled>Pilih…</option>
-							{#each EWALLETS as w}<option value={w}>{w}</option>{/each}
-						</select>
-					</div>
+					<PickSelect variant="form" id="ewp" name="ewalletProvider" icon={Wallet} bind:value={ewProvider} required options={EWALLETS.map((w) => [w, w])} />
 				</div>
 				<div class="sm:col-span-3">
 					<label class="label" for="ewn">Nomor e-wallet</label>

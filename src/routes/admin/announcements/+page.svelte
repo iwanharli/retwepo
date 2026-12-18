@@ -6,6 +6,7 @@
 	import ActionDialog from '#lib/components/ActionDialog.svelte';
 	import NotificationIcon from '#lib/components/NotificationIcon.svelte';
 	import EmptyState from '#lib/components/EmptyState.svelte';
+	import PickSelect from '#lib/components/PickSelect.svelte';
 
 	let { data, form } = $props();
 	let title = $state('');
@@ -38,9 +39,8 @@
 			</div>
 			<div>
 				<label class="label" for="a-link">Saat diklik, buka</label>
-				<select id="a-link" class="input" bind:value={link}>
-					{#each data.links as [v, l]}<option value={v}>{l}</option>{/each}
-				</select>
+				<!-- pilihan "" = tanpa tautan; nilai dikirim lewat ActionDialog (fields) -->
+				<PickSelect variant="form" id="a-link" name="" icon={Link2} bind:value={link} all={data.links[0][1]} options={data.links.slice(1)} />
 			</div>
 
 			<!-- pratinjau -->

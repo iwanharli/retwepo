@@ -1,9 +1,10 @@
 <script>
 	import { TrendingUp, TrendingDown, Minus, ArrowUpRight } from '@lucide/svelte';
 	import { fmtNum } from '#lib/constants.js';
-	/** desc: penjelasan singkat di bawah judul; href: kartu bisa diklik ke halaman rincian */
-	let { label, desc = '', href = null, value, prev = null, hint = '', accent = 'text-slate-900', icon: Icon = null, tone = 'brand' } = $props();
+	/** desc: penjelasan singkat di bawah judul; href: kartu bisa diklik ke halaman rincian; share: porsi (%) dari total → bar */
+	let { label, desc = '', share = null, href = null, value, prev = null, hint = '', accent = 'text-slate-900', icon: Icon = null, tone = 'brand' } = $props();
 	const delta = $derived(prev === null ? null : prev === 0 ? (value > 0 ? 100 : 0) : Math.round(((value - prev) / prev) * 100));
+	const BARS = { brand: 'bg-brand-500', sky: 'bg-sky-500', emerald: 'bg-emerald-500', amber: 'bg-amber-500', rose: 'bg-rose-500', violet: 'bg-violet-500' };
 	const TONES = {
 		brand: 'bg-brand-50 text-brand-600',
 		sky: 'bg-sky-50 text-sky-600',
@@ -29,7 +30,7 @@
 		{/if}
 	</div>
 	<!-- angka & keterangan menempel di bawah agar kartu tidak berlubang saat setinggi kartu lain -->
-	<div class="mt-auto pt-2 text-3xl font-semibold tracking-tight {accent}">{typeof value === 'number' ? fmtNum(value) : value}</div>
+	<div class="{share === null ? 'mt-auto pt-2' : 'pt-1'} text-3xl font-semibold tracking-tight {accent}">{typeof value === 'number' ? fmtNum(value) : value}</div>
 	<div class="flex items-center gap-1.5 text-xs text-slate-500">
 		{#if delta !== null}
 			<span
@@ -48,4 +49,10 @@
 		{/if}
 		{#if href}<ArrowUpRight class="ml-auto size-4 shrink-0 text-slate-300 transition group-hover:text-brand-600" />{/if}
 	</div>
+	{#if share !== null}
+		<div class="mt-auto pt-2">
+			<div class="h-1.5 overflow-hidden rounded-full bg-slate-100"><div class="h-full rounded-full {BARS[tone]}" style="width:{share}%"></div></div>
+			<span class="mt-1 block text-xs text-slate-400">{share}% dari total rekap</span>
+		</div>
+	{/if}
 </svelte:element>

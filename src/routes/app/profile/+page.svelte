@@ -5,6 +5,7 @@
 	import Flash from '#lib/components/Flash.svelte';
 	import PageHeader from '#lib/components/PageHeader.svelte';
 	import Avatar from '#lib/components/Avatar.svelte';
+	import PickSelect from '#lib/components/PickSelect.svelte';
 	import { AlertDialog } from 'bits-ui';
 	import { tick, untrack } from 'svelte';
 	import { ArrowDown, TriangleAlert } from '@lucide/svelte';
@@ -116,12 +117,7 @@
 			</div>
 			<div>
 				<label class="label" for="ewp">Penyedia e-wallet</label>
-				<div class="relative">
-					<Wallet class="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-slate-400" />
-					<select class="input pl-9" id="ewp" name="ewalletProvider" bind:value={ewProvider}>
-						{#each EWALLETS as w}<option value={w}>{w}</option>{/each}
-					</select>
-				</div>
+				<PickSelect variant="form" id="ewp" name="ewalletProvider" icon={Wallet} bind:value={ewProvider} options={EWALLETS.map((w) => [w, w])} />
 			</div>
 			<div>
 				<label class="label" for="ewn">Nomor e-wallet</label>

@@ -169,7 +169,8 @@
 	</a>
 	<Stat label="Rekap periode" href={recapsHref(data.range.from, data.range.to)} desc={periodText} value={c.period} prev={c.prev_period} icon={CalendarRange} tone="sky" />
 	<Stat label="Rata-rata / hari" href={recapsHref(data.range.from, data.range.to)} desc="Rekap per hari di periode terpilih" value={Math.round((c.period / data.range.days) * 10) / 10} icon={CalendarDays} tone="violet" hint="{c.active_days} dari {data.range.days} hari aktif" />
-	<a href={recapsHref('', '')} class="card flex flex-col gap-3 transition hover:-translate-y-0.5 hover:border-brand-200 hover:shadow-md">
+	<!-- di 2 kolom kartu ini melebar penuh agar tidak sendirian di setengah baris -->
+	<a href={recapsHref('', '')} class="card col-span-2 flex flex-col gap-3 transition xl:col-span-1 hover:-translate-y-0.5 hover:border-brand-200 hover:shadow-md">
 		<div class="flex items-start justify-between gap-2">
 			<div>
 				<span class="block text-sm font-medium text-slate-500">Total rekap</span>
@@ -183,7 +184,7 @@
 				<div class="bg-brand-500" style="width:{c.total ? (c.posts / c.total) * 100 : 0}%"></div>
 				<div class="bg-sky-400" style="width:{c.total ? (c.replies / c.total) * 100 : 0}%"></div>
 			</div>
-			<div class="mt-1.5 flex justify-between text-xs text-slate-500">
+			<div class="mt-1.5 flex flex-wrap justify-between gap-x-3 text-xs text-slate-500">
 				<span>{fmtNum(c.posts)} postingan</span><span>{fmtNum(c.replies)} panel</span>
 			</div>
 		</div>

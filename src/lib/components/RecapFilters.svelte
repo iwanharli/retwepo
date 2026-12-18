@@ -63,8 +63,8 @@
 	<div>
 		<div class="mb-2 text-xs font-semibold tracking-wide text-slate-500 uppercase">Jam posting (WIB)</div>
 		<div class="grid grid-cols-2 gap-2">
-			<FilterSelect variant="select" name="hfrom" value={f.hfrom ?? ''} all="Dari 00.00" label="Jam posting dari (WIB)" options={hourOptions(f.hfrom, (t) => `Dari ${t.length > 2 ? t : `${t}.00`}`)} />
-			<FilterSelect variant="select" name="hto" value={f.hto ?? ''} all="s/d 23.59" label="Sampai (WIB)" options={hourOptions(f.hto, (t) => `s/d ${t.length > 2 ? t : `${t}.59`}`)} />
+			<FilterSelect variant="select" name="hfrom" value={f.hfrom ?? ''} all="Dari 00.00" label="Dari" options={hourOptions(f.hfrom, (t) => `Dari ${t.length > 2 ? t : `${t}.00`}`)} />
+			<FilterSelect variant="select" name="hto" value={f.hto ?? ''} all="s/d 23.59" label="Sampai" options={hourOptions(f.hto, (t) => `s/d ${t.length > 2 ? t : `${t}.59`}`)} />
 		</div>
 		<p class="mt-1.5 text-xs text-slate-500">Rentang dapat melewati tengah malam.</p>
 	</div>

@@ -8,20 +8,20 @@
 		ImageUp,
 		ClipboardPaste,
 		Trash2,
-		CalendarClock,
 		StickyNote,
 		Send,
 		Save,
 		LoaderCircle,
 		Info,
 		Check,
-		Megaphone,
 		CircleAlert,
 		TriangleAlert
 	} from '@lucide/svelte';
 	import { untrack, tick } from 'svelte';
 	import { PLATFORMS, checkRecapUrl, fmtDate, lockedBefore } from '#lib/constants.js';
 	import PlatformIcon from './PlatformIcon.svelte';
+	import PickSelect from './PickSelect.svelte';
+	import DateInput from './DateInput.svelte';
 	import DuplicateNotice from './DuplicateNotice.svelte';
 	import { Copy } from '@lucide/svelte';
 
@@ -195,21 +195,15 @@
 			<div class="space-y-5 p-5">
 				<div>
 					<label class="label" for="campaign">Kelompok Kampanye</label>
-					<div class="relative">
-						<Megaphone class="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-slate-400" />
-						<select id="campaign" name="campaignId" class="input pl-9 font-medium" bind:value={campaignId} required>
-							{#each campaigns as c (c.id)}
-								<option value={c.id}>#{c.name}{c.active ? '' : ' (ditutup)'}</option>
-							{/each}
-						</select>
-					</div>
+					<PickSelect variant="form" id="campaign" name="campaignId" bind:value={campaignId} required options={campaigns.map((c) => [c.id, `${c.name}${c.active ? '' : ' (ditutup)'}`])} />
 				</div>
 				<div>
 					<span class="label">Tipe</span>
-					<div class="grid grid-cols-2 gap-3">
+					<!-- HP: satu kolom agar keterangan tidak patah jadi beberapa baris -->
+					<div class="grid gap-2.5 sm:grid-cols-2 sm:gap-3">
 						{#each [['post', 'Postingan', 'Konten yang Anda unggah sendiri', FileText], ['reply', 'Panel', 'Reply, Like, Retweet, Share', Reply]] as [val, lbl, desc, Icon]}
 							<label
-								class="flex cursor-pointer items-start gap-3 rounded-xl border p-4 transition {type === val
+								class="flex cursor-pointer items-center gap-3 rounded-xl border p-3 transition sm:items-start sm:p-4 {type === val
 									? 'border-brand-500 bg-brand-50/50 ring-4 ring-brand-500/10'
 									: 'border-slate-200 hover:bg-slate-50'}"
 							>
@@ -265,10 +259,7 @@
 				<div class="grid gap-5 md:grid-cols-2">
 					<div>
 						<label class="label" for="pa">Waktu posting (WIB)</label>
-						<div class="relative">
-							<CalendarClock class="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-slate-400" />
-							<input class="input pl-9" id="pa" name="postedAt" type="datetime-local" required bind:value={postedAt} />
-						</div>
+						<DateInput id="pa" name="postedAt" label="Waktu posting (WIB)" time required bind:value={postedAt} />
 						<p class="hint">Default: sekarang. Ubah jika mencatat postingan lama (paling awal {fmtDate(lockedBefore())}).</p>
 					</div>
 					<div>

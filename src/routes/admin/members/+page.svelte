@@ -38,26 +38,26 @@
 			<thead>
 				<tr>
 					<SortTh key="name" label="User" sort={data.f.sort} />
-					<SortTh key="ewallet" label="E-wallet" sort={data.f.sort} class="w-36" />
+					<SortTh key="ewallet" label="E-wallet" sort={data.f.sort} class="w-32" />
 					<SortTh key="accounts" label="Akun aktif" sort={data.f.sort} defaultDir="desc" class="hidden w-28 2xl:table-cell" />
-					<SortTh key="today" label="Hari ini" sort={data.f.sort} defaultDir="desc" align="right" class="w-24" />
-					<SortTh key="week" label="7 hari" sort={data.f.sort} defaultDir="desc" align="right" class="hidden w-20 xl:table-cell" />
-					<SortTh key="month" label="30 hari" sort={data.f.sort} defaultDir="desc" align="right" class="w-24" />
-					<SortTh key="active" label="Hari aktif" sort={data.f.sort} defaultDir="desc" align="right" class="w-28" />
-					<SortTh key="last" label="Terakhir rekap" sort={data.f.sort} defaultDir="desc" class="w-32" />
-					<SortTh key="status" label="Status" sort={data.f.sort} class="w-32" />
-					<th class="w-52 text-right">Aksi</th>
+					<SortTh key="today" label="Hari ini" sort={data.f.sort} defaultDir="desc" align="right" class="whitespace-nowrap w-20" />
+					<SortTh key="week" label="7 hari" sort={data.f.sort} defaultDir="desc" align="right" class="whitespace-nowrap hidden w-20 xl:table-cell" />
+					<SortTh key="month" label="30 hari" sort={data.f.sort} defaultDir="desc" align="right" class="whitespace-nowrap w-20" />
+					<SortTh key="active" label="Hari aktif" sort={data.f.sort} defaultDir="desc" align="right" class="whitespace-nowrap w-24" />
+					<SortTh key="last" label="Terakhir rekap" sort={data.f.sort} defaultDir="desc" class="whitespace-nowrap w-32" />
+					<SortTh key="status" label="Status" sort={data.f.sort} class="w-28" />
+					<th class="text-right">Aksi</th>
 				</tr>
 			</thead>
 			<tbody>
 				{#each data.rows as u (u.id)}
 					{@const days = idle(u.last_at)}
 					<tr class="hover:bg-slate-50/70">
-						<td data-label="">
+						<td data-label="" class="min-w-56">
 							<div class="flex items-center gap-3">
 								<Avatar user={{ nickname: u.nickname, email: u.email, avatarUrl: u.avatar_url }} size={36} />
 								<span class="min-w-0">
-									<span class="flex items-center gap-1.5 font-medium">
+									<span class="flex items-center gap-1.5 font-medium whitespace-nowrap">
 										{u.nickname ?? '—'}
 										{#if u.role === 'admin'}<Badge cls="bg-brand-100 text-brand-700">admin</Badge>{/if}
 									</span>
@@ -97,7 +97,7 @@
 							<Badge cls={USER_STATUS[u.status].cls} dot>{u.status === 'approved' ? 'Aktif' : USER_STATUS[u.status].label}</Badge>
 							{#if u.status_note}<div class="mt-1 max-w-48 text-xs text-slate-500">{u.status_note}</div>{/if}
 						</td>
-						<td data-cell="actions"><div class="flex flex-wrap justify-end gap-1.5"><a href="/admin/members/{u.id}" class="btn btn-soft-brand btn-sm" title="Lihat detail user"><Eye /> Detail</a><UserActions {u} compact /></div></td>
+						<td data-cell="actions"><div class="flex justify-end gap-1.5 whitespace-nowrap md:flex-nowrap [&>div]:flex-nowrap"><a href="/admin/members/{u.id}" class="btn btn-soft-brand btn-sm" title="Lihat detail user" aria-label="Detail user"><Eye /><span class="md:hidden 2xl:inline">Detail</span></a><UserActions {u} compact /></div></td>
 					</tr>
 				{/each}
 			</tbody>

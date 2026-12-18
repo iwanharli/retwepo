@@ -52,7 +52,8 @@
 <div class="grid gap-6 {compact ? '' : 'xl:grid-cols-5'}">
 	{#if media}
 	<div class="space-y-6 {compact ? '' : 'xl:col-span-3'}">
-	<!-- Bukti screenshot -->
+	<!-- Bukti screenshot (tanpa screenshot: kartu tidak ditampilkan, cukup keterangan di kartu postingan asli) -->
+	{#if r.screenshotPath}
 	<section class="card overflow-hidden p-0">
 		<div class="card-header">
 			<div class="card-title">Bukti screenshot</div>
@@ -86,17 +87,15 @@
 				subtitle={fmtDate(r.postedAt, true)}
 				download="rekap-{r.id}.webp"
 			/>
-		{:else}
-			<div class="flex items-center justify-center gap-2 bg-slate-50 py-6 text-sm text-slate-400">
-				<ImageOff class="size-5" /> Rekap ini tidak memiliki screenshot
-			</div>
 		{/if}
 	</section>
+	{/if}
 
 	<!-- Postingan asli (embed platform / fxtwitter) -->
 	<section class="card overflow-hidden p-0">
 		<div class="card-header">
 			<div class="card-title">Postingan asli</div>
+			{#if !r.screenshotPath}<span class="flex items-center gap-1.5 text-xs text-slate-400"><ImageOff class="size-3.5" /> Tanpa screenshot bukti</span>{/if}
 		</div>
 		<div class="flex max-h-[80vh] flex-col"><OriginalMedia platform={r.platform} url={r.url} /></div>
 	</section>

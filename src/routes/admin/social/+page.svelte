@@ -104,9 +104,9 @@
 							<span class="block truncate text-xs text-slate-500">{g.email}</span>
 						</span>
 					</button>
-					<div class="flex items-center -space-x-1.5 lg:justify-end">
-						{#each g.accounts.slice(0, 5) as a}<span title="@{a.username}" class="rounded-full ring-2 ring-white"><PlatformIcon platform={a.platform} size={26} class="rounded-full" /></span>{/each}
-						{#if g.accounts.length > 5}<span class="flex size-[26px] items-center justify-center rounded-full bg-slate-100 text-[10px] font-semibold text-slate-600 ring-2 ring-white">+{g.accounts.length - 5}</span>{/if}
+					<div class="flex items-center gap-1 lg:justify-end">
+						{#each g.accounts.slice(0, 5) as a}<span title="@{a.username}"><PlatformIcon platform={a.platform} size={26} /></span>{/each}
+						{#if g.accounts.length > 5}<span class="flex size-[26px] items-center justify-center rounded-lg bg-slate-100 text-[10px] font-semibold text-slate-600 ring-2 ring-white">+{g.accounts.length - 5}</span>{/if}
 					</div>
 					<!-- angka: rata kanan & sejajar antar baris; di layar kecil tampil berderet -->
 					<dl class="col-span-2 grid grid-cols-4 gap-4 text-sm tabular-nums lg:contents">

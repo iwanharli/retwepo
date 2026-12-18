@@ -1,4 +1,5 @@
 <script>
+	import { fly } from 'svelte/transition';
 	import { toastResult } from '#lib/toast.svelte.js';
 	import { enhance } from '$app/forms';
 	import { invalidate, invalidateAll } from '$app/navigation';
@@ -121,8 +122,9 @@
 		<EmptyState icon={Inbox} title="Tidak ada pengajuan ganti username" description="Pengajuan dari user akan muncul di sini." />
 	{/if}
 {:else if data.rows.length}
-	{#if pending}
-		<div class="mb-3 flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm shadow-card">
+	{#if pending && selected.length}
+		<!-- aksi massal: melayang di bawah, hanya saat ada akun yang dicentang -->
+		<div transition:fly={{ y: 24, duration: 200 }} class="fixed bottom-5 left-1/2 z-40 flex w-[calc(100%-2rem)] max-w-xl -translate-x-1/2 flex-wrap items-center gap-2 rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm shadow-xl ring-4 ring-slate-900/5 lg:left-[calc(50%+8rem)]">
 			<span class="mr-auto text-slate-500"><b class="text-slate-900">{selected.length}</b> akun dipilih</span>
 			<ActionDialog
 				action="approveAccount"

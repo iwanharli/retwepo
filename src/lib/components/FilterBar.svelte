@@ -3,6 +3,7 @@
 	import { fly, fade } from 'svelte/transition';
 	import { page } from '$app/state';
 	import { Search, SlidersHorizontal, FunnelX, CalendarDays, X } from '@lucide/svelte';
+	import DateInput from './DateInput.svelte';
 
 	/**
 	 * Filter standar semua halaman: bar ringkas (cari + tombol Filter + chip filter aktif)
@@ -153,8 +154,8 @@
 							{/each}
 						</div>
 						<div class="mt-3 grid grid-cols-2 gap-2">
-							<label class="block"><span class="mb-1 block text-xs font-medium text-slate-500">Dari</span><input class="input {draftPreset === null ? 'border-brand-400 ring-2 ring-brand-500/15' : ''}" type="date" name="from" bind:value={fromV} /></label>
-							<label class="block"><span class="mb-1 block text-xs font-medium text-slate-500">Sampai</span><input class="input {draftPreset === null ? 'border-brand-400 ring-2 ring-brand-500/15' : ''}" type="date" name="to" bind:value={toV} /></label>
+							<div><span class="mb-1 block text-xs font-medium text-slate-500">Dari</span><DateInput name="from" label="Dari tanggal" bind:value={fromV} active={draftPreset === null} /></div>
+							<div><span class="mb-1 block text-xs font-medium text-slate-500">Sampai</span><DateInput name="to" label="Sampai tanggal" bind:value={toV} active={draftPreset === null} /></div>
 						</div>
 						{#if dateChildren}
 							<div class="mt-4 border-t border-slate-100 pt-3">{@render dateChildren()}</div>
@@ -186,14 +187,15 @@
 	<!-- bar ringkas; dengan filter di halaman jadi dua baris penuh: cari · periode · Filter / dropdown · chip · Reset -->
 	<div class="flex flex-wrap items-center gap-2">
 		{#if search}
-			<div class="relative min-w-56 flex-1 {twoRows ? '' : 'sm:max-w-md'}">
+			<div class="relative min-w-48 flex-1 sm:min-w-56 {twoRows ? '' : 'sm:max-w-md'}">
 				<Search class="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-slate-400" />
 				<input class="input {twoRows ? 'h-10 text-sm' : 'h-9'} bg-white pl-9 {search.value ? 'border-brand-400 ring-2 ring-brand-500/15' : ''}" name={searchName} value={search.value ?? ''} placeholder={search.placeholder} aria-label="Cari" />
 			</div>
 		{/if}
 		{#if search && !hasDrawer}<button class="btn btn-secondary"><Search /> Cari</button>{/if}
 		{#if dates && quickDates}
-			<div class="flex max-w-full items-center gap-0.5 overflow-x-auto rounded-xl bg-white p-1 shadow-sm ring-1 ring-slate-200" role="group" aria-label="Periode">
+			<!-- HP: periode turun ke baris sendiri, tombol Filter tetap di samping kolom cari -->
+			<div class="scroll-none flex max-w-full items-center gap-0.5 overflow-x-auto rounded-xl bg-white p-1 shadow-sm ring-1 ring-slate-200 max-sm:order-last max-sm:w-full" role="group" aria-label="Periode">
 				{#each PRESETS as [lbl, n]}
 					<button type="button" onclick={() => { setPreset(n); submit(); }} class="shrink-0 rounded-lg px-3 py-1.5 text-sm font-medium whitespace-nowrap transition {activePreset === n ? 'bg-brand-600 text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100'}">{lbl}</button>
 				{/each}

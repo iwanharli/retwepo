@@ -1,5 +1,5 @@
 <script>
-	import { Link2, CornerDownRight, ImageOff, Clock, Eye } from '@lucide/svelte';
+	import { Link2, CornerDownRight, Clock, Eye } from '@lucide/svelte';
 	import { fmtDate, PLATFORMS } from '#lib/constants.js';
 	import PlatformIcon from './PlatformIcon.svelte';
 	import Thumb from './Thumb.svelte';
@@ -26,22 +26,22 @@
 </script>
 
 <article class="group flex flex-col overflow-hidden rounded-xl border bg-white shadow-card transition hover:-translate-y-0.5 hover:shadow-md {r.deletedAt ? 'border-rose-200' : 'border-slate-200/80'}">
-	<!-- bukti + label kampanye & tipe melayang di atasnya -->
-	<div class="relative">
-		{#if shot}
+	{#snippet badges()}
+		{#if r.campaign}<span class="rounded-md shadow-sm [&>span]:bg-white/95"><CampaignBadge name={r.campaign} /></span>{:else}<span></span>{/if}
+		<span class="rounded-md shadow-sm [&>span]:bg-white/95"><TypeBadge type={r.type} /></span>
+	{/snippet}
+	{#if shot}
+		<!-- bukti + label kampanye & tipe melayang di atasnya -->
+		<div class="relative">
 			<a href={href ?? `/uploads/${shot}`} target={href ? undefined : '_blank'} class="block aspect-[16/10] overflow-hidden bg-slate-100">
 				<Thumb path={shot} alt="screenshot" dim={Boolean(r.deletedAt)} class="group-hover:scale-[1.03]" />
 			</a>
-		{:else}
-			<a href={href} class="flex aspect-[16/10] flex-col items-center justify-center gap-1.5 bg-gradient-to-br from-slate-50 to-slate-100 text-slate-300">
-				<ImageOff class="size-8" /><span class="text-xs text-slate-400">Tanpa screenshot</span>
-			</a>
-		{/if}
-		<div class="pointer-events-none absolute inset-x-2.5 top-2.5 flex flex-wrap items-start justify-between gap-1.5">
-			{#if r.campaign}<span class="rounded-md shadow-sm [&>span]:bg-white/95"><CampaignBadge name={r.campaign} /></span>{:else}<span></span>{/if}
-			<span class="rounded-md shadow-sm [&>span]:bg-white/95"><TypeBadge type={r.type} /></span>
+			<div class="pointer-events-none absolute inset-x-2.5 top-2.5 flex flex-wrap items-start justify-between gap-1.5">{@render badges()}</div>
 		</div>
-	</div>
+	{:else}
+		<!-- tanpa screenshot: kartu ringkas, label di baris atas -->
+		<div class="flex flex-wrap items-start justify-between gap-1.5 border-b border-slate-100 bg-slate-50/70 px-2.5 py-2">{@render badges()}</div>
+	{/if}
 
 	<div class="flex flex-1 flex-col gap-3 p-4">
 		<!-- akun & pemilik: tidak dipotong, boleh turun baris -->

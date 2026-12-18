@@ -10,7 +10,8 @@
 	}
 </script>
 
-<div class="inline-flex rounded-lg border border-slate-200 bg-white p-0.5 shadow-xs">
+<!-- HP: grid & tabel sama-sama tampil sebagai kartu, jadi pilihan disembunyikan -->
+<div class="inline-flex rounded-lg border border-slate-200 bg-white p-0.5 shadow-xs max-sm:hidden">
 	{#each [['grid', LayoutGrid, 'Grid'], ['list', List, 'Tabel']] as [v, Icon, lbl]}
 		<a
 			href={href(v)}

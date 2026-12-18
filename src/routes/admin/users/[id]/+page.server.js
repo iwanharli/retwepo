@@ -1,4 +1,4 @@
-import { error } from '@sveltejs/kit';
+import { error, redirect } from '@sveltejs/kit';
 import { eq } from 'drizzle-orm';
 import { db } from '#lib/server/db/index.js';
 import { users } from '#lib/server/db/schema.js';
@@ -12,6 +12,8 @@ export async function load({ params, url, locals }) {
 	const id = Number(params.id);
 	const [u] = await db.select().from(users).where(eq(users.id, id));
 	if (!u) error(404, 'User tidak ditemukan');
+	// user yang sudah disetujui dibuka lewat User Terverifikasi agar menu sidebar yang aktif sesuai
+	if ((u.status === 'approved' || u.status === 'suspended') && url.pathname.startsWith('/admin/users/')) redirect(307, `/admin/members/${id}${url.search}`);
 
 	// belum pernah dicek untuk nomor ini → cek di latar belakang (hasil tampil saat halaman dimuat ulang)
 	if (u.ewalletNumber && !currentCheck(u) && engineStatus().ok) checkAndStore(u);

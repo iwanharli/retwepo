@@ -221,11 +221,12 @@ const wibDay = (t) => sql`(${t} AT TIME ZONE 'Asia/Jakarta')::date`;
 
 /**
  * Konteks detail rekap: jumlah rekap akun & pemilik (total dan di hari posting yang sama),
- * plus daftar rekap aktif lain dengan URL yang sama (dups: admin saja, karena memuat data user lain).
+ * plus daftar rekap aktif lain dengan URL yang sama (dups: admin saja, karena memuat data user lain),
+ * dan caption postingan yang terbaca saat engagement diambil (caption: { text, at } atau null).
  */
 export async function getRecapContext(r, { dups = false } = {}) {
 	const day = wibDay(sql`${r.postedAt.toISOString()}::timestamptz`);
-	const [[counts], dupRows] = await Promise.all([
+	const [[counts], dupRows, [cap]] = await Promise.all([
 		db.execute(sql`SELECT
 			count(*) FILTER (WHERE social_account_id = ${r.accountId})::int AS "accountTotal",
 			count(*) FILTER (WHERE social_account_id = ${r.accountId} AND ${wibDay(sql`posted_at`)} = ${day})::int AS "accountDay",
@@ -237,9 +238,11 @@ export async function getRecapContext(r, { dups = false } = {}) {
 				FROM active_recaps d JOIN social_accounts s ON s.id = d.social_account_id JOIN users u ON u.id = d.user_id
 				WHERE d.url_key = (SELECT url_key FROM recaps WHERE id = ${r.id}) AND d.id <> ${r.id}
 				ORDER BY d.created_at, d.id LIMIT 20`)
-			: []
+			: [],
+		// hasil dari URL lama (rekap diedit) tidak dipakai
+		r.url ? db.execute(sql`SELECT caption AS text, fetched_at AS at FROM recap_engagement WHERE recap_id = ${r.id} AND url = ${r.url} AND caption IS NOT NULL`) : [[]]
 	]);
-	return { ...counts, dups: [...dupRows], metrics: await recapMetrics(r.id) };
+	return { ...counts, dups: [...dupRows], caption: cap?.text !== undefined ? cap : null, metrics: await recapMetrics(r.id) };
 }
 
 /** Riwayat engagement satu rekap (untuk grafik pertumbuhan) */

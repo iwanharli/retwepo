@@ -17,7 +17,8 @@
 		Image,
 		Activity,
 		TriangleAlert,
-		Copy
+		Copy,
+		Quote
 	} from '@lucide/svelte';
 	import { page } from '$app/state';
 	import { PLATFORMS, ACCOUNT_STATUS, ENGAGEMENT_PLATFORMS, fmtDate } from '#lib/constants.js';
@@ -233,6 +234,24 @@
 				</div>
 			</dl>
 		</section>
+
+		{#if ctx?.caption}
+			<!-- caption dibaca dari platform saat engagement diambil (teks di gambar tidak dibaca) -->
+			<section class="card p-0">
+				<div class="card-header">
+					<div class="card-title"><Quote /> Caption</div>
+					<div class="flex items-center gap-2 text-xs text-slate-500">
+						dibaca {fmtDate(ctx.caption.at, true)}
+						{#if ctx.caption.text}<CopyButton text={ctx.caption.text} label="Salin caption" />{/if}
+					</div>
+				</div>
+				{#if ctx.caption.text}
+					<p class="max-h-72 overflow-y-auto px-5 py-4 text-sm leading-relaxed break-words whitespace-pre-line text-slate-800">{ctx.caption.text}</p>
+				{:else}
+					<p class="px-5 py-4 text-sm text-slate-400">Postingan ini tanpa caption.</p>
+				{/if}
+			</section>
+		{/if}
 
 		{#if r.url && ENGAGEMENT_PLATFORMS.includes(r.platform)}<EngagementPanel {r} metrics={ctx?.metrics ?? []} refreshUrl={engagementUrl} />{/if}
 

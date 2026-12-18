@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { embedFor, youtubeId } from '../embed.js';
-import { fromFxTwitter } from './x-media.js';
+import { fromFxTwitter } from './media-preview.js';
 
 test('embedFor: tiap platform → embed resmi / fxtwitter', () => {
 	assert.deepEqual(embedFor('twitter', 'https://x.com/jack/status/20?s=20'), { kind: 'x', id: '20' });

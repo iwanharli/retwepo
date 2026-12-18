@@ -1,9 +1,11 @@
-// Postingan X (teks, penulis, foto & video asli) dari api.fxtwitter.com, di-cache di memori proses.
+// Pratinjau postingan asli untuk detail rekap, di-cache di memori proses:
+// X → teks, penulis, foto & video dari api.fxtwitter.com; YouTube → status video lewat oEmbed.
+// state: ok | notfound (dihapus / tidak ada) | blocked (privat / embed dimatikan) | error (layanan gagal)
 
 const TTL = 6 * 3600000;
 const TTL_FAIL = 10 * 60000;
 const MAX = 1000;
-/** @type {Map<string, { at: number, ok: boolean, data: any }>} */
+/** @type {Map<string, { at: number, state: string, data?: any }>} */
 const cache = new Map();
 
 const https = (v) => (typeof v === 'string' && /^https:\/\//i.test(v) ? v : null);
@@ -59,22 +61,35 @@ export function fromFxTwitter(body) {
 	};
 }
 
-/** Tweet berdasarkan ID: { ok, data } — ok=false bila tidak ditemukan / layanan gagal */
-export async function xPost(id) {
-	const hit = cache.get(id);
-	if (hit && Date.now() - hit.at < (hit.ok ? TTL : TTL_FAIL)) return hit;
+async function cached(key, load) {
+	const hit = cache.get(key);
+	if (hit && Date.now() - hit.at < (hit.state === 'error' ? TTL_FAIL : TTL)) return hit;
 	let entry;
 	try {
-		const res = await fetch(`https://api.fxtwitter.com/status/${id}`, {
-			headers: { 'user-agent': 'retwepo-link-preview' },
-			signal: AbortSignal.timeout(8000)
-		});
-		const data = res.ok ? fromFxTwitter(await res.json()) : null;
-		entry = { at: Date.now(), ok: Boolean(data), data };
+		entry = { at: Date.now(), ...(await load()) };
 	} catch {
-		entry = { at: Date.now(), ok: false, data: null };
+		entry = { at: Date.now(), state: 'error' };
 	}
 	if (cache.size >= MAX) cache.delete(cache.keys().next().value);
-	cache.set(id, entry);
+	cache.set(key, entry);
 	return entry;
 }
+
+const get = (url) => fetch(url, { headers: { 'user-agent': 'retwepo-link-preview' }, signal: AbortSignal.timeout(8000) });
+
+/** Tweet berdasarkan ID: { state, data } */
+export const xPost = (id) =>
+	cached(`x:${id}`, async () => {
+		const res = await get(`https://api.fxtwitter.com/status/${id}`);
+		if (res.status === 404) return { state: 'notfound' };
+		if (res.status === 401 || res.status === 403) return { state: 'blocked' };
+		const data = res.ok ? fromFxTwitter(await res.json()) : null;
+		return data ? { state: 'ok', data } : { state: 'error' };
+	});
+
+/** Video YouTube bisa diputar di embed? { state } */
+export const youtubeState = (id) =>
+	cached(`yt:${id}`, async () => {
+		const res = await get(`https://www.youtube.com/oembed?format=json&url=${encodeURIComponent(`https://www.youtube.com/watch?v=${id}`)}`);
+		return { state: res.ok ? 'ok' : res.status === 400 || res.status === 404 ? 'notfound' : res.status === 401 || res.status === 403 ? 'blocked' : 'error' };
+	});

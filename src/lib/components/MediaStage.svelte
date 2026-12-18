@@ -5,6 +5,7 @@
 	import OriginalMedia from './OriginalMedia.svelte';
 
 	/**
+	 * Area kosong panggung tidak menangkap klik (pointer-events-none) agar klik di luar media menutup drawer lewat backdrop.
 	 * Panggung media di kiri drawer detail (layar lebar): postingan asli & screenshot bukti,
 	 * pilih lewat tab, bisa dibesarkan ke layar penuh. right: jarak dari tepi kanan layar (lebar drawer + celah).
 	 */
@@ -35,7 +36,7 @@
 
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
 <div
-	class="fixed flex flex-col gap-3 {wide ? 'inset-0 z-[60] items-center bg-slate-950/95 p-6 backdrop-blur-sm' : 'top-3 bottom-3 left-6 z-[55] items-end'}"
+	class="fixed flex flex-col gap-3 {wide ? 'inset-0 z-[60] items-center bg-slate-950/95 p-6 backdrop-blur-sm' : 'pointer-events-none top-3 bottom-3 left-6 z-[55] items-end *:pointer-events-auto'}"
 	style:right={wide ? null : `${right}px`}
 	in:fly={{ x: 56, duration: 420, delay: 100, easing: cubicOut }}
 	out:fade={{ duration: 150 }}

@@ -76,6 +76,17 @@
 	});
 	const step = (p) => p && show(p, true);
 
+	// kunci scroll halaman selama drawer terbuka: halaman di belakang tidak ikut bergerak (dan tidak memicu infinite scroll);
+	// scrollbar-gutter menjaga lebar halaman agar tidak bergeser saat scrollbar hilang
+	$effect(() => {
+		if (!open) return;
+		const s = document.documentElement.style;
+		const prev = [s.overflow, s.scrollbarGutter];
+		s.overflow = 'hidden';
+		s.scrollbarGutter = 'stable';
+		return () => ([s.overflow, s.scrollbarGutter] = prev);
+	});
+
 	function close() {
 		if (data) history.back();
 		loadingHref = null;
@@ -101,7 +112,7 @@
 {#if r && stage.current}<MediaStage {r} right={700} />{/if}
 
 {#if open}
-	<button type="button" class="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-[2px]" transition:fade={{ duration: 180 }} onclick={close} aria-label="Tutup detail"></button>
+	<button type="button" class="fixed inset-0 z-50 bg-slate-900/55" transition:fade={{ duration: 180 }} onclick={close} aria-label="Tutup detail"></button>
 {/if}
 <div
 	role="dialog"

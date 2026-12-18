@@ -23,6 +23,8 @@
 	const pad = (h) => String(h).padStart(2, '0');
 	// jam bulat sebagai pilihan; nilai "HH:MM" (mis. dari halaman export) ditambahkan agar tetap terlihat & ikut terkirim
 	const hourOptions = (v, label) => [...(typeof v === 'string' ? [[v, label(v.replace(':', '.'))]] : []), ...HOURS.map((h) => [h, label(pad(h))])];
+	// dropdown filter di halaman; tersorot bila aktif
+	const sel = (on) => `input h-9 w-auto min-w-36 flex-1 py-0 text-[13px] sm:max-w-52 sm:min-w-0 sm:flex-none ${on ? 'border-brand-400 bg-brand-50 font-medium text-brand-700' : 'bg-white'}`;
 	const chipCls = 'inline-flex h-7 items-center gap-1.5 rounded-full bg-brand-50 pr-2 text-xs font-medium text-brand-700 hover:bg-brand-100';
 </script>
 
@@ -30,18 +32,39 @@
 	dates={{ from: f.from, to: f.to, allowAll: true }}
 	search={{ value: f.q, placeholder }}
 	managed={[accounts ? 'account' : 'platform', 'campaign', 'type', 'evidence', 'hfrom', 'hto']}
+	inline={mainFilters}
+	inlineKeys={[accounts ? 'account' : 'platform', 'campaign', 'type']}
+	quickDates
 	dateChildren={dateFilters}
 	chips={filterUser || filterAccount ? chips : null}
 >
-	{#if accounts}
-		<FilterSelect name="account" value={f.account ?? ''} all="Semua akun" options={accounts.map((a) => [a.id, `${PLATFORMS[a.platform].label} · @${a.username}`])} />
-	{:else}
-		<FilterSelect name="platform" multiple value={f.platforms} all="Semua platform" options={PLATFORM_KEYS.map((k) => [k, PLATFORMS[k].label])} />
-	{/if}
-	<FilterSelect name="campaign" value={f.campaign ?? ''} all="Semua kampanye" options={campaigns.map((c) => [c.id, `#${c.name}`])} />
-	<FilterSelect name="type" value={f.type ?? ''} all="Semua tipe" options={[['post', 'Postingan'], ['reply', 'Panel']]} />
 	<FilterSelect name="evidence" value={f.evidence ?? ''} all="Semua bukti" options={[['url', 'Ada URL'], ['shot', 'Ada screenshot'], ['dup', 'URL duplikat']]} />
 </FilterBar>
+
+{#snippet mainFilters(submit)}
+	{#if accounts}
+		<select name="account" value={String(f.account ?? '')} onchange={submit} class={sel(f.account)} aria-label="Akun">
+			<option value="">Semua akun</option>
+			{#each accounts as a}<option value={String(a.id)}>{PLATFORMS[a.platform].short} · @{a.username}</option>{/each}
+		</select>
+	{:else}
+		<!-- beberapa platform sekaligus (mis. dari link halaman lain) tetap terjaga sebagai satu pilihan -->
+		<select name="platform" value={f.platforms.join(',')} onchange={submit} class={sel(f.platforms.length)} aria-label="Platform">
+			<option value="">Semua platform</option>
+			{#if f.platforms.length > 1}<option value={f.platforms.join(',')}>{f.platforms.length} platform</option>{/if}
+			{#each PLATFORM_KEYS as k}<option value={k}>{PLATFORMS[k].label}</option>{/each}
+		</select>
+	{/if}
+	<select name="campaign" value={String(f.campaign ?? '')} onchange={submit} class={sel(f.campaign)} aria-label="Kampanye">
+		<option value="">Semua kampanye</option>
+		{#each campaigns as c}<option value={String(c.id)}>#{c.name}</option>{/each}
+	</select>
+	<select name="type" value={f.type ?? ''} onchange={submit} class={sel(f.type)} aria-label="Tipe">
+		<option value="">Semua tipe</option>
+		<option value="post">Postingan</option>
+		<option value="reply">Panel</option>
+	</select>
+{/snippet}
 
 {#snippet dateFilters()}
 	<!-- jam posting WIB (UTC+7) dikelompokkan dekat filter tanggal -->

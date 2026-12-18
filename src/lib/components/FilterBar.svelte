@@ -1,5 +1,5 @@
 <script>
-	import { setContext, untrack } from 'svelte';
+	import { setContext, untrack, tick } from 'svelte';
 	import { fly, fade } from 'svelte/transition';
 	import { page } from '$app/state';
 	import { Search, SlidersHorizontal, FunnelX, CalendarDays, X } from '@lucide/svelte';
@@ -14,9 +14,17 @@
 	 * uncounted: bagian dari `managed` yang bukan filter (mis. urutan)
 	 * chips:     snippet chip filter tambahan (mis. user/akun dari halaman lain)
 	 * children:  dropdown filter (FilterSelect) — tampil di drawer
+	 * inline:    snippet filter yang tampil langsung di halaman (menerima fungsi submit); kuncinya di `inlineKeys`
+	 * quickDates: tombol periode cepat (Hari ini, 7 hari, …) langsung di halaman; rentang custom tetap di drawer
 	 * Parameter lain di URL (tab, status, view, sort, …) otomatis ikut terbawa.
 	 */
-	let { dates = null, search = null, managed = [], uncounted = [], chips = null, children = null, dateChildren = null } = $props();
+	let { dates = null, search = null, managed = [], uncounted = [], chips = null, children = null, dateChildren = null, inline = null, inlineKeys = [], quickDates = false } = $props();
+	let formEl = $state();
+	// terapkan filter langsung (dipakai filter di halaman & tombol periode cepat)
+	async function submit() {
+		await tick();
+		formEl?.requestSubmit();
+	}
 
 	// FilterSelect mendaftarkan diri (sinkron, saat dibuat) agar nilainya bisa tampil sebagai chip di bar.
 	// Drawer dirender lebih dulu di markup supaya pendaftaran selesai sebelum bar dirender (juga di server).
@@ -35,7 +43,7 @@
 	const valuesOf = (k) => params.getAll(k).flatMap((v) => v.split(',')).filter(Boolean);
 	function activeSelects() {
 		return managed
-			.filter((k) => !uncounted.includes(k))
+			.filter((k) => !uncounted.includes(k) && !inlineKeys.includes(k))
 			.flatMap((k) => {
 				const s = selects[k];
 				const vals = s?.multiple ? valuesOf(k) : params.get(k) ? [params.get(k)] : [];
@@ -106,7 +114,7 @@
 
 <svelte:window {onkeydown} />
 
-<form method="GET" class="mb-5">
+<form method="GET" class="mb-5" bind:this={formEl}>
 	{#each kept as [k, v]}<input type="hidden" name={k} value={v} />{/each}
 
 	<!-- drawer: tetap di dalam form (disembunyikan saat tertutup) agar semua isian ikut terkirim -->
@@ -183,15 +191,30 @@
 		{/if}
 		{#if search && !hasDrawer}<button class="btn btn-secondary"><Search /> Cari</button>{/if}
 		{#if hasDrawer}
-			{@const n = activeCount - (search && params.get(searchName) ? 1 : 0)}
+			<!-- angka di tombol: hanya filter yang ada di drawer -->
+			{@const n = activeCount - (search && params.get(searchName) ? 1 : 0) - inlineKeys.reduce((m, k) => m + valuesOf(k).length, 0)}
 			<button type="button" class="btn h-9 bg-white ring-1 {n ? 'text-brand-700 ring-brand-300' : 'text-slate-700 ring-slate-200'} shadow-sm hover:bg-slate-50" onclick={() => (open = true)} aria-expanded={open}>
 				<SlidersHorizontal /> Filter{#if n}<span class="-mr-1 rounded-full bg-brand-600 px-1.5 text-[11px] leading-5 text-white">{n}</span>{/if}
 			</button>
 		{/if}
-		{#if dates}
+		{#if dates && !quickDates}
 			<button type="button" class="inline-flex h-7 items-center gap-1.5 rounded-full px-2 text-xs font-medium text-slate-600 hover:bg-white hover:text-slate-900" onclick={() => (open = true)} title="Ubah periode">
 				<CalendarDays class="size-3.5 text-slate-400" />{periodLabel}
 			</button>
+		{/if}
+		{#if (dates && quickDates) || inline}
+			<!-- filter utama langsung di halaman: berubah = langsung diterapkan -->
+			<div class="flex w-full flex-wrap items-center gap-2">
+				{#if dates && quickDates}
+					<div class="flex max-w-full items-center gap-1 overflow-x-auto rounded-xl bg-white p-1 shadow-sm ring-1 ring-slate-200" role="group" aria-label="Periode">
+						{#each PRESETS as [lbl, n]}
+							<button type="button" onclick={() => { setPreset(n); submit(); }} class="shrink-0 rounded-lg px-2.5 py-1 text-xs font-medium whitespace-nowrap transition {activePreset === n ? 'bg-brand-600 text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100'}">{lbl}</button>
+						{/each}
+						<button type="button" onclick={() => (open = true)} title="Pilih rentang tanggal" class="inline-flex shrink-0 items-center gap-1 rounded-lg whitespace-nowrap px-2.5 py-1 text-xs font-medium transition {activePreset === null ? 'bg-brand-600 text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100'}"><CalendarDays class="size-3.5" />{activePreset === null ? periodLabel : 'Tanggal…'}</button>
+					</div>
+				{/if}
+				{#if inline}{@render inline(submit)}{/if}
+			</div>
 		{/if}
 		{#each activeGroups() as g (g.key)}
 			<a href={without(g.key)} class={chipCls} title="Hapus filter {g.label}">{g.label}<X class="size-3 opacity-60" /></a>

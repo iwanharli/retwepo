@@ -36,6 +36,6 @@
 	{#if onsort}
 		<button type="button" class={linkCls} onclick={() => onsort(key, nextDir)} title="Urutkan berdasarkan {label}">{@render inner()}</button>
 	{:else}
-		<a {href} class={linkCls} data-sveltekit-noscroll title="Urutkan berdasarkan {label}">{@render inner()}</a>
+		<a {href} class={linkCls} data-sveltekit-reset="false" title="Urutkan berdasarkan {label}">{@render inner()}</a>
 	{/if}
 </th>

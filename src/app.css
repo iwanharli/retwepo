@@ -191,6 +191,11 @@ body::before {
 		font-variant-numeric: tabular-nums; /* angka selebar sama */
 		overflow-wrap: anywhere;
 	}
+	/* baris lebih rapat untuk tabel dengan banyak kolom */
+	.table-compact th,
+	.table-compact td {
+		@apply px-3 py-2;
+	}
 	/* lebar kolom tetap (tidak bergeser saat diurutkan / ganti halaman / filter):
 	   kolom diberi lebar di <th>; kolom tanpa lebar mengisi sisa ruang */
 	@media (min-width: 768px) {

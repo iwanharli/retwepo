@@ -7,7 +7,9 @@
 	import ActionDialog from './ActionDialog.svelte';
 	import UserSummary from './UserSummary.svelte';
 
+	/** compact: untuk tabel — tombol tangguhkan/aktifkan hanya ikon di layar md+ */
 	let { u, compact = false } = $props();
+	const iconCls = $derived(compact ? 'md:w-8 md:px-0' : '');
 
 	// pertahankan query string (filter/pencarian) saat memanggil form action
 	const act = (name) => {
@@ -66,9 +68,10 @@
 			description="User langsung keluar dari aplikasi dan tidak bisa login atau membuat rekap sampai diaktifkan kembali. Data rekapnya tetap tersimpan."
 			confirmLabel="Tangguhkan"
 			note={{ label: 'Alasan penangguhan', placeholder: 'Mis. rekap tidak sesuai bukti…', presets: SUSPEND_PRESETS, hint: 'Ditampilkan kepada user.', required: true }}
-			triggerClass="btn btn-soft-warning btn-sm"
+			triggerClass="btn btn-soft-warning btn-sm {iconCls}"
+			triggerLabel="Tangguhkan user"
 		>
-			{#snippet trigger()}<Ban /> Tangguhkan{/snippet}
+			{#snippet trigger()}<Ban /><span class={compact ? 'md:hidden' : ''}>Tangguhkan</span>{/snippet}
 			<UserSummary {u} />
 		</ActionDialog>
 	{/if}
@@ -82,9 +85,10 @@
 			title="Aktifkan kembali user?"
 			description="User bisa login dan membuat rekap lagi."
 			confirmLabel="Aktifkan"
-			triggerClass="btn btn-soft-success btn-sm"
+			triggerClass="btn btn-soft-success btn-sm {iconCls}"
+			triggerLabel="Aktifkan kembali user"
 		>
-			{#snippet trigger()}<RotateCcw /> Aktifkan{/snippet}
+			{#snippet trigger()}<RotateCcw /><span class={compact ? 'md:hidden' : ''}>Aktifkan</span>{/snippet}
 			<UserSummary {u} />
 			{#if u.status_note ?? u.statusNote}
 				<p class="mt-2.5 border-t border-slate-200 pt-2.5 text-xs text-slate-500">Alasan ditangguhkan: {u.status_note ?? u.statusNote}</p>

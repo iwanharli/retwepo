@@ -343,7 +343,7 @@
 		<a
 			href={tabHref(key)}
 			aria-current={active ? 'page' : undefined}
-			data-sveltekit-noscroll
+			data-sveltekit-reset="false"
 			class="flex flex-1 items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-medium whitespace-nowrap transition {active
 				? 'bg-brand-600 text-white shadow-sm'
 				: 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'}"
@@ -597,7 +597,7 @@
 	<span class="text-slate-500">Urutkan peringkat:</span>
 	<div class="flex rounded-lg bg-slate-100 p-0.5">
 		{#each RANKS as [r, label] (r)}
-			<a href={rankHref(r)} data-sveltekit-noscroll class="rounded-md px-3 py-1 font-medium transition {data.rank === r ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-800'}">{label}</a>
+			<a href={rankHref(r)} data-sveltekit-reset="false" class="rounded-md px-3 py-1 font-medium transition {data.rank === r ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-800'}">{label}</a>
 		{/each}
 	</div>
 	{#if data.rank !== 'total'}<span class="text-xs text-slate-400">engagement dari rekap periode ini</span>{/if}

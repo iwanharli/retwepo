@@ -73,7 +73,8 @@
 	// tanpa gambar). Dihitung berurutan, jadi data tambahan dari infinite scroll tidak menggeser kartu lama.
 	// Sebelum terukur (render server) dipakai 3 kolom; layar kecil tetap 1 kolom lewat CSS.
 	let width = $state(0);
-	const cols = $derived(!width ? 3 : width >= 1800 ? 5 : width >= 1536 ? 4 : width >= 1024 ? 3 : width >= 640 ? 2 : 1);
+	// jumlah kolom dari lebar area kartu: kartu minimal ±320px, maksimal 4 kolom
+	const cols = $derived(!width ? 3 : Math.max(1, Math.min(4, Math.floor((width + 20) / 340))));
 	const lanes = $derived.by(() => {
 		const out = Array.from({ length: cols }, () => []);
 		const h = Array(cols).fill(0);
@@ -150,14 +151,12 @@
 	{/if}
 {/snippet}
 
-<svelte:window bind:innerWidth={width} />
-
 {#if rows.length}
 	<RecapDrawer {detailBase} {showOwner} actions={drawerActions}>
 	{#if view === 'list'}
 		<RecapTable {rows} {showOwner} {detailBase} {sort} actions={del} />
 	{:else}
-		<div class="flex items-start gap-4 lg:gap-5 {width ? '' : 'max-sm:flex-col'}">
+		<div bind:clientWidth={width} class="flex items-start gap-4 lg:gap-5 {width ? '' : 'max-sm:flex-col'}">
 			{#each lanes as lane, c (c)}
 				<div class="flex min-w-0 flex-1 flex-col gap-4 lg:gap-5 {width ? '' : 'max-sm:w-full'}">
 					{#each lane as r (r.id)}

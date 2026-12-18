@@ -71,7 +71,9 @@
 				<SearchX class="size-4 shrink-0" /> Postingan tidak ditemukan saat dicek (dihapus, privat, atau URL salah).
 			</div>
 		{/if}
-		{#if e.engState === 'blocked'}
+		{#if e.engState === 'nopost'}
+			<p class="text-sm text-slate-500">Link ini menuju profil atau komentar, bukan postingan, jadi engagement-nya tidak bisa diambil.</p>
+		{:else if e.engState === 'blocked'}
 			<p class="text-sm text-slate-500">Postingan tidak bisa dibaca saat dicek (privat, dihapus, atau embed dimatikan). Dicoba lagi otomatis.</p>
 		{:else if e.engAt}
 			<dl class="grid gap-2 {items.length === 4 ? 'grid-cols-4' : 'grid-cols-3'}">

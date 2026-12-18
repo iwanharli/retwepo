@@ -215,7 +215,7 @@ export const notifications = pgTable(
 );
 
 // Engagement terakhir tiap rekap (ENGAGEMENT_PLATFORMS), diambil berkala oleh job di hooks.server.js (lihat engagement.js).
-// state: ok | notfound (postingan dihapus/tidak ada) | blocked (privat) | error (layanan gagal)
+// state: ok | notfound (postingan dihapus/tidak ada) | nopost (link profil/komentar, bukan postingan) | blocked (privat) | error (layanan gagal)
 // url: URL saat diambil — bila rekap diedit ke URL lain, data dianggap usang dan diambil ulang
 export const recapEngagement = pgTable(
 	'recap_engagement',

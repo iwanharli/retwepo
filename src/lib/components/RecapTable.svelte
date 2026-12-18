@@ -9,6 +9,7 @@
 	import EditedBadge from './EditedBadge.svelte';
 	import DeletedNotice from './DeletedNotice.svelte';
 	import DuplicateBadge from './DuplicateBadge.svelte';
+	import IssueBadges from './IssueBadges.svelte';
 	import SortTh from './SortTh.svelte';
 	/** detailBase: awalan URL detail, mis. "/app/recaps" */
 	/** sort: { key, dir } urutan aktif (judul kolom bisa diklik) */
@@ -45,6 +46,7 @@
 					<td data-label="">
 						<PlatformTag platform={r.platform} username={r.username} />
 						<div class="mt-1 ml-7 flex flex-wrap gap-1.5"><CampaignBadge name={r.campaign} /><TypeBadge type={r.type} /></div>
+						{#if r.issues}<div class="mt-1.5 ml-7"><IssueBadges issues={r.issues} repeatOf={r.repeatOf} /></div>{/if}
 					</td>
 					{#if showOwner}<td class="whitespace-nowrap" data-label="User">{r.nickname ?? r.email}</td>{/if}
 					<td class="max-w-52" data-label="URL">

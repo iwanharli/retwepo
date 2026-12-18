@@ -21,7 +21,8 @@
 		PanelLeftOpen,
 		Megaphone,
 		Send,
-		FileSpreadsheet
+		FileSpreadsheet,
+		ScanSearch
 	} from '@lucide/svelte';
 	import { untrack, setContext } from 'svelte';
 	import { Tooltip } from 'bits-ui';
@@ -63,7 +64,8 @@
 		export: FileSpreadsheet,
 		bell: Bell,
 		verify: ShieldCheck,
-		gallery: Images
+		gallery: Images,
+		analysis: ScanSearch
 	};
 
 	const cta = $derived(nav.find((i) => i.cta));

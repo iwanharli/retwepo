@@ -10,6 +10,7 @@
 	import EditedBadge from './EditedBadge.svelte';
 	import DeletedNotice from './DeletedNotice.svelte';
 	import DuplicateBadge from './DuplicateBadge.svelte';
+	import IssueBadges from './IssueBadges.svelte';
 	import EngagementStrip from './EngagementStrip.svelte';
 	/** href: link ke halaman detail rekap */
 	let { r, owner = null, href = null } = $props();
@@ -89,8 +90,9 @@
 		</a>
 	{/if}
 
-	{#if r.deletedAt || r.dupCount || r.engState}
+	{#if r.deletedAt || r.dupCount || r.engState || r.issues}
 		<div class="space-y-2 px-4 pt-3">
+			{#if r.issues}<IssueBadges issues={r.issues} repeatOf={r.repeatOf} />{/if}
 			{#if r.engState}<EngagementStrip {r} />{/if}
 			{#if r.dupCount}<div><DuplicateBadge count={r.dupCount} /></div>{/if}
 			{#if r.deletedAt}<DeletedNotice {r} compact />{/if}

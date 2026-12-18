@@ -117,7 +117,8 @@ const columns = {
 	engAt: recapEngagement.fetchedAt
 };
 
-function base(fields) {
+/** Query rekap + akun, user, kampanye, dan engagement */
+export function recapBase(fields) {
 	return db
 		.select(fields)
 		.from(recaps)
@@ -148,19 +149,19 @@ export function recapSort(url) {
 
 export async function listRecaps(where, page = 1, perPage = PER_PAGE, order = [desc(recaps.postedAt), desc(recaps.id)]) {
 	const [rows, [{ total }]] = await Promise.all([
-		base(columns)
+		recapBase(columns)
 			.where(where)
 			.orderBy(...order)
 			.limit(perPage)
 			.offset((page - 1) * perPage),
-		base({ total: count() }).where(where)
+		recapBase({ total: count() }).where(where)
 	]);
 	return { rows, total, page, perPage };
 }
 
 /** Semua baris (untuk export), dibatasi agar aman. */
 export function allRecaps(where, limit = 100000) {
-	return base(columns).where(where).orderBy(desc(recaps.postedAt), desc(recaps.id)).limit(limit);
+	return recapBase(columns).where(where).orderBy(desc(recaps.postedAt), desc(recaps.id)).limit(limit);
 }
 
 export function pageNum(url) {
@@ -169,7 +170,7 @@ export function pageNum(url) {
 
 /** Ringkasan rekap per user (untuk export laporan / pembayaran). perCampaign: satu baris per user × kampanye */
 export function recapSummaryByUser(where, { perCampaign = false } = {}) {
-	return base({
+	return recapBase({
 		...(perCampaign ? { campaign: campaigns.name } : {}),
 		userId: users.id,
 		nickname: users.nickname,
@@ -196,7 +197,7 @@ export function recapSummaryByUser(where, { perCampaign = false } = {}) {
 export async function getRecap(id, { userId = null } = {}) {
 	const cond = [eq(recaps.id, Number(id) || 0)];
 	if (userId) cond.push(eq(recaps.userId, userId));
-	const [row] = await base({
+	const [row] = await recapBase({
 		...columns,
 		accountId: socialAccounts.id,
 		accountStatus: socialAccounts.status,

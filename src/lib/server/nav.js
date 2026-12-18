@@ -18,6 +18,7 @@ const USER_NAV = [
 const ADMIN_NAV = [
 	{ section: 'Pemantauan' },
 	{ href: '/admin', label: 'Statistik', icon: 'stats' },
+	{ href: '/admin/analysis', label: 'Analisis', icon: 'analysis' },
 	{ href: '/admin/recaps', label: 'Semua Rekap', icon: 'gallery' },
 	{ href: '/admin/campaigns', label: 'Kelompok Kampanye', icon: 'campaign' },
 	{ href: '/admin/export', label: 'Export Data', icon: 'export' },

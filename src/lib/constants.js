@@ -13,6 +13,16 @@ export const EWALLETS = ['DANA', 'OVO', 'GoPay', 'ShopeePay', 'LinkAja'];
 
 export const RECAP_TYPES = { post: 'Postingan', reply: 'Panel' };
 
+/** Alasan rekap perlu diperiksa (halaman Analisis); aturannya di server/issues-core.js */
+export const RECAP_ISSUES = {
+	nopost: { label: 'Link bukan postingan', desc: 'Mengarah ke profil atau halaman lain' },
+	gone: { label: 'Postingan tidak ditemukan', desc: 'Dihapus, privat, atau URL salah' },
+	repeat: { label: 'Postingan berulang', desc: 'Postingan sama sudah direkap lebih dulu' },
+	comment: { label: 'Link komentar', desc: 'Dicatat Postingan, isinya komentar' },
+	username: { label: 'Username berbeda', desc: 'Username di link bukan akun rekap' },
+	late: { label: 'Terlambat dicatat', desc: 'Lebih dari 3 hari setelah posting' }
+};
+
 export const USER_STATUS = {
 	incomplete: { label: 'Belum daftar', cls: 'bg-slate-100 text-slate-600' },
 	pending: { label: 'Menunggu', cls: 'bg-amber-100 text-amber-700' },
@@ -187,8 +197,10 @@ export function urlKey(raw) {
 	}
 	if (host === 'facebook.com' || host === 'fb.com') {
 		host = 'facebook.com';
-		const id = v('story_fbid') || v('fbid') || v('v');
-		if (id) return `facebook.com/${id}${v('comment_id') ? `/c/${v('comment_id')}` : ''}`;
+		// reel, video, dan post ber-ID angka: alamat berbeda bentuk ke konten yang sama
+		const id = v('story_fbid') || v('fbid') || v('v') || /\/(?:reel|posts|videos(?:\/[^/]+)?)\/(\d+)\/?$/.exec(u.pathname)?.[1];
+		const comment = v('comment_id') ? `/c/${v('comment_id')}${v('reply_comment_id') ? `/r/${v('reply_comment_id')}` : ''}` : '';
+		if (id || comment) return `facebook.com/${id || parts.join('/')}${comment}`;
 	}
 	if (host === 'tiktok.com') {
 		// ID video unik secara global → abaikan username
@@ -286,7 +298,7 @@ export function cleanRecapUrl(raw) {
 	if (p === 'youtube') {
 		for (const k of [...u.searchParams.keys()]) if (!['v', 'lc', 't'].includes(k)) u.searchParams.delete(k);
 	} else if (p === 'facebook') {
-		for (const k of [...u.searchParams.keys()]) if (!['story_fbid', 'fbid', 'id', 'v', 'comment_id'].includes(k)) u.searchParams.delete(k);
+		for (const k of [...u.searchParams.keys()]) if (!['story_fbid', 'fbid', 'id', 'v', 'comment_id', 'reply_comment_id'].includes(k)) u.searchParams.delete(k);
 	} else if (p) u.search = '';
 	u.hash = '';
 	return u.toString();

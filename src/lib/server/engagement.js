@@ -30,14 +30,14 @@ function due(list, limit, id = null) {
 		ORDER BY e.next_at NULLS FIRST, r.posted_at DESC LIMIT ${limit}`);
 }
 
-/** Simpan hasil satu rekap. res: { state, stats? }. ok/notfound → jadwal normal; selain itu → jadwal mundur */
+/** Simpan hasil satu rekap. res: { state, stats? }. ok/notfound/nopost → jadwal normal; selain itu → jadwal mundur */
 async function save(r, res) {
-	const good = res.state === 'ok' || res.state === 'notfound';
+	const good = ['ok', 'notfound', 'nopost'].includes(res.state);
 	const fails = good ? 0 : r.fails + 1;
 	const next = nextFetchAt(r.postedAt, new Date(), fails, r.platform in PAGE_READERS)?.toISOString() ?? null;
 	const s = res.stats ?? {};
-	// URL rekap diedit: angka & riwayat URL lama dibuang
-	const stale = await db.execute(sql`DELETE FROM recap_engagement WHERE recap_id = ${r.id} AND url <> ${r.url} RETURNING 1`);
+	// URL rekap diedit, atau ternyata bukan postingan: angka & riwayat lama dibuang
+	const stale = await db.execute(sql`DELETE FROM recap_engagement WHERE recap_id = ${r.id} AND (url <> ${r.url} OR ${res.state === 'nopost'}) RETURNING 1`);
 	if (stale.length) await db.execute(sql`DELETE FROM recap_metrics WHERE recap_id = ${r.id}`);
 	await db.execute(sql`
 		INSERT INTO recap_engagement (recap_id, url, post_url, state, views, likes, reposts, replies, fetched_at, next_at, fails)
@@ -64,9 +64,9 @@ async function fetchPage(r) {
 		const s = await resolveShare(r.url);
 		if (s.state !== 'ok') return { state: s.state };
 		t = engagementTarget(r.platform, s.url);
-		if (t?.kind === 'page') r.postUrl = s.url;
+		r.postUrl = s.url;
 	}
-	if (t?.kind !== 'page') return { state: 'notfound' };
+	if (t?.kind !== 'page') return { state: 'nopost' };
 	const open = (url) => fetch(url, { headers: { 'user-agent': 'retwepo-link-preview', accept: 'text/html', 'accept-language': 'en-US,en' }, signal: AbortSignal.timeout(15000) });
 	let out;
 	try {
@@ -105,8 +105,8 @@ async function fetchYoutube(ids) {
 
 /** Ambil & simpan engagement rekap-rekap ini. Hasil: jumlah per state */
 async function fetchAll(rows) {
-	const count = { ok: 0, notfound: 0, failed: 0 };
-	const tally = (st) => (st === 'ok' || st === 'notfound' ? count[st]++ : count.failed++);
+	const count = { ok: 0, notfound: 0, nopost: 0, failed: 0 };
+	const tally = (st) => count[st in count ? st : 'failed']++;
 	// satu jalur per platform, satu permintaan sekaligus dengan jeda
 	const pages = Object.keys(PAGE_READERS).map(async (platform) => {
 		let errors = 0;
@@ -125,8 +125,8 @@ async function fetchAll(rows) {
 
 	const items = rows.filter((r) => !(r.platform in PAGE_READERS)).map((r) => ({ r, t: engagementTarget(r.platform, r.url) }));
 
-	// URL yang tidak bisa dibaca (mis. profil, bukan postingan): dicatat notfound agar tidak dicoba terus
-	for (const { r } of items.filter((x) => !x.t)) await save(r, { state: 'notfound' }), tally('notfound');
+	// URL yang tidak bisa dibaca (mis. profil, bukan postingan): dicatat nopost agar tidak dicoba terus
+	for (const { r } of items.filter((x) => !x.t)) await save(r, { state: 'nopost' }), tally('nopost');
 
 	const yt = items.filter((x) => x.t?.kind === 'youtube');
 	if (yt.length) {

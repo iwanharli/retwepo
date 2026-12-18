@@ -15,6 +15,8 @@
 
 {#if r.engState === 'notfound'}
 	<div class="flex items-center gap-1.5 text-xs font-medium text-rose-600"><SearchX class="size-3.5" /> Postingan tidak ditemukan</div>
+{:else if r.engState === 'nopost'}
+	<div class="text-xs text-slate-400">Engagement tidak tersedia (link bukan postingan)</div>
 {:else if items.length}
 	<div class="flex flex-wrap items-center gap-x-3.5 gap-y-1 text-xs text-slate-600 tabular-nums">
 		{#each items as [Icon, v, label] (label)}

@@ -42,15 +42,18 @@ test('fromFxTwitter: teks, penulis, media; tanpa tweet → null', () => {
 
 test('resolveShare: dibatasi platform = error (dicoba lagi), 404 = notfound, redirect = URL asli', async () => {
 	const real = globalThis.fetch;
-	const reply = { a: [200], b: [404], c: [302, 'https://www.threads.com/@u/post/P1?xmt=1'] };
+	const reply = { a: [200], b: [404], c: [302, 'https://www.threads.com/@u/post/P1?xmt=1'], d: [302, 'https://www.facebook.com/story.php?story_fbid=1&id=2'], e: [302, 'https://www.facebook.com/login/?next=x'] };
 	globalThis.fetch = async (u) => {
-		const [status, location] = reply[new URL(u).pathname.split('/')[2]] ?? [200];
+		const [status, location] = new URL(u).pathname === '/story.php' ? reply.e : (reply[new URL(u).pathname.split('/')[2]] ?? [200]);
 		return new Response(null, { status, headers: location ? { location } : {} });
 	};
 	try {
 		assert.equal((await resolveShare('https://www.threads.com/share/a')).state, 'error');
 		assert.equal((await resolveShare('https://www.threads.com/share/b')).state, 'notfound');
 		assert.deepEqual(await resolveShare('https://www.threads.com/share/c').then(({ state, url }) => ({ state, url })), { state: 'ok', url: 'https://www.threads.com/@u/post/P1?xmt=1' });
+		// pengalihan ke login tidak menghapus alamat asli yang sudah didapat
+		assert.equal((await resolveShare('https://www.facebook.com/share/d')).url, 'https://www.facebook.com/story.php?story_fbid=1&id=2');
+		assert.equal((await resolveShare('https://www.facebook.com/share/e')).state, 'error');
 	} finally {
 		globalThis.fetch = real;
 	}

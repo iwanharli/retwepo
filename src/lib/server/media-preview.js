@@ -116,7 +116,10 @@ export const resolveShare = (url) =>
 			const next = res.status >= 300 && res.status < 400 ? res.headers.get('location') : null;
 			// tanpa pengalihan di langkah pertama: 404/410 = link mati; selain itu platform sedang membatasi → coba lagi nanti
 			if (!next) return hop ? { state: 'ok', url: at.href } : { state: res.status === 404 || res.status === 410 ? 'notfound' : 'error' };
-			at = new URL(next, at);
+			const to = new URL(next, at);
+			// halaman login bukan tujuan: alamat sebelumnya sudah postingan aslinya; di langkah pertama berarti platform membatasi
+			if (/\/login\b/i.test(to.pathname)) return hop ? { state: 'ok', url: at.href } : { state: 'error' };
+			at = to;
 		}
 		return { state: 'notfound' };
 	}, 60000);

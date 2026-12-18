@@ -1,5 +1,5 @@
 // Logika murni pengambilan engagement (tanpa database/env), dipakai engagement.js & test.
-import { embedFor, isShareLink, youtubeId } from '../embed.js';
+import { embedFor, isCommentUrl, isShareLink, youtubeId } from '../embed.js';
 
 const H = 3600000;
 const DAY = 24 * H;
@@ -7,10 +7,11 @@ const DAY = 24 * H;
 export const STOP_AFTER_DAYS = 30;
 
 /**
- * Sumber engagement dari URL rekap, atau null bila bukan postingan:
+ * Sumber engagement dari URL rekap, atau null bila bukan postingan (profil, komentar):
  * { kind: 'x' | 'youtube', id } · { kind: 'page', url } = halaman publik/embed resmi yang dibaca · { kind: 'share' } = link share, urai dulu
  */
 export function engagementTarget(platform, url) {
+	if (isCommentUrl(url)) return null; // angka di halamannya milik postingan induk, bukan komentar yang direkap
 	if (['instagram', 'threads', 'tiktok', 'facebook'].includes(platform)) {
 		if (isShareLink(url)) return { kind: 'share' };
 		let m;

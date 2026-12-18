@@ -1,0 +1,61 @@
+<script>
+	import { page } from '$app/state';
+	import { ScanSearch, CircleCheck, UserRoundX, SearchX, CopyCheck, MessageCircle, AtSign, CalendarClock } from '@lucide/svelte';
+	import RecapFeed from '#lib/components/RecapFeed.svelte';
+	import RecapFilters from '#lib/components/RecapFilters.svelte';
+	import ViewToggle from '#lib/components/ViewToggle.svelte';
+	import Flash from '#lib/components/Flash.svelte';
+	import PageHeader from '#lib/components/PageHeader.svelte';
+	import EmptyState from '#lib/components/EmptyState.svelte';
+	import { RECAP_ISSUES, fmtNum } from '#lib/constants.js';
+
+	let { data, form } = $props();
+	const ICONS = { nopost: UserRoundX, gone: SearchX, repeat: CopyCheck, comment: MessageCircle, username: AtSign, late: CalendarClock };
+
+	// klik kartu yang sedang aktif = kembali ke semua alasan
+	function href(key) {
+		const u = new URLSearchParams(page.url.search);
+		if (data.issue === key) u.delete('issue');
+		else u.set('issue', key);
+		return `?${u}`;
+	}
+</script>
+
+<svelte:head><title>Analisis · Admin Retwepo</title></svelte:head>
+
+<PageHeader title="Analisis" description="{fmtNum(data.flagged)} dari {fmtNum(data.checked)} rekap perlu diperiksa" icon={ScanSearch} />
+
+<RecapFilters f={data.f} campaigns={data.campaigns} placeholder="Cari nama user, email, username sosmed, URL, catatan…" />
+<Flash {form} />
+
+<div class="mb-4 grid grid-cols-2 gap-3 md:grid-cols-3 2xl:grid-cols-6">
+	{#each Object.entries(RECAP_ISSUES) as [key, it] (key)}
+		{@const Icon = ICONS[key]}
+		{@const on = data.issue === key}
+		{@const n = data.counts[key]}
+		<a
+			href={href(key)}
+			data-sveltekit-reset="false"
+			aria-current={on ? 'true' : undefined}
+			class="rounded-2xl border p-4 shadow-card transition hover:border-brand-300 {on ? 'border-brand-500 bg-brand-50 ring-1 ring-brand-500' : 'border-slate-200/80 bg-white'}"
+		>
+			<div class="flex items-center justify-between">
+				<Icon class="size-4.5 {n ? 'text-amber-600' : 'text-slate-300'}" />
+				<span class="text-xl font-semibold tabular-nums {n ? 'text-slate-900' : 'text-slate-300'}">{fmtNum(n)}</span>
+			</div>
+			<div class="mt-2 text-sm leading-snug font-medium text-slate-800">{it.label}</div>
+			<div class="mt-0.5 text-xs text-slate-500">{it.desc}</div>
+		</a>
+	{/each}
+</div>
+
+<div class="mb-4 flex items-center justify-between gap-4">
+	<p class="text-xs text-slate-500">Tanda ini bahan pemeriksaan, belum tentu pelanggaran. Satu rekap bisa punya beberapa alasan, dan tetap dihitung sampai Anda menghapusnya.</p>
+	<ViewToggle view={data.view} />
+</div>
+
+<RecapFeed list={data.list} feedUrl="/admin/analysis/feed" detailBase="/admin/recaps" sort={data.sort} view={data.view} showOwner canDelete>
+	{#snippet empty()}
+		<EmptyState icon={CircleCheck} title="Tidak ada yang perlu diperiksa" description="Semua rekap pada periode dan filter ini terlihat wajar." />
+	{/snippet}
+</RecapFeed>

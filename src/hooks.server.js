@@ -76,7 +76,7 @@ async function runReminderJob() {
 async function runEngagementJob() {
 	try {
 		const res = await runEngagement();
-		if (res && res.ok + res.notfound + res.failed) console.log(`[engagement] ${res.ok} diperbarui, ${res.notfound} tidak ditemukan, ${res.failed} gagal`);
+		if (res && res.ok + res.notfound + res.nopost + res.failed) console.log(`[engagement] ${res.ok} diperbarui, ${res.notfound} tidak ditemukan, ${res.nopost} bukan postingan, ${res.failed} gagal`);
 	} catch (e) {
 		console.error('[engagement] gagal:', e.message);
 	}

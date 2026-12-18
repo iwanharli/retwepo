@@ -10,6 +10,9 @@ export function youtubeId(url) {
 export const isShareLink = (url) =>
 	/^https?:\/\/(?:(?:vt|vm)\.tiktok\.com\/|(?:www\.)?tiktok\.com\/t\/|(?:www\.)?threads\.(?:com|net)\/share\/|(?:www\.|m\.)?facebook\.com\/share\/|fb\.watch\/|fb\.me\/|(?:www\.)?instagram\.com\/share\/)/i.test(url ?? '');
 
+/** Link ke sebuah komentar (Facebook, YouTube), bukan ke postingannya */
+export const isCommentUrl = (url) => /[?&](?:comment_id|lc)=/.test(url ?? '');
+
 /**
  * Cara menampilkan media asli sebuah URL rekap, atau null bila platform/URL tidak mendukung.
  * { kind: 'x', id } — dibaca lewat fxtwitter

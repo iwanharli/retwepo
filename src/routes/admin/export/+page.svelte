@@ -10,6 +10,7 @@
 		EXPORT_COLUMNS,
 		USER_EXPORT_COLUMNS,
 		ACCOUNT_EXPORT_COLUMNS,
+		EXPORT_MAX_ROWS,
 		fmtDate,
 		fmtNum
 	} from '#lib/constants.js';
@@ -85,6 +86,8 @@
 
 	const statusError = $derived((type === 'users' && !userStatuses.length) || (type === 'accounts' && !accountStatuses.length));
 	const dateError = $derived(!!(from && to && from > to));
+	// detail rekap di atas batas ditolak server; cegah dari sini (jumlah dari contoh data)
+	const tooMany = $derived(type === 'detail' && (preview?.total ?? 0) > EXPORT_MAX_ROWS);
 	const canSubmit = $derived(!statusError && !dateError && !(isRecap && clockError) && (!colList || cols[type].length > 0));
 	$effect(() => {
 		// dependensi: semua pengaturan yang memengaruhi isi data
@@ -405,9 +408,9 @@
 		<div class="flex flex-wrap items-center justify-between gap-3">
 			<p class="min-w-0 text-sm text-slate-600">
 				<b class="text-slate-900">{T.label}</b> · <span class="font-medium">{format.toUpperCase()}</span> · <span class="text-violet-700">{campaignName ? `#${campaignName}` : 'Semua kampanye'}</span> · {rangeText}{platforms.length && type !== 'users' ? ` · ${platforms.map((k) => PLATFORMS[k].label).join(', ')}` : ''}
-				{#if dateError}<span class="block text-xs text-rose-600">Tanggal "Dari" melewati "Sampai".</span>{:else if statusError}<span class="block text-xs text-rose-600">Pilih minimal satu status.</span>{:else if isRecap && clockError}<span class="block text-xs text-rose-600">Format jam salah (JJ:MM).</span>{:else if colList && !cols[type].length}<span class="block text-xs text-rose-600">Pilih minimal satu kolom.</span>{/if}
+				{#if dateError}<span class="block text-xs text-rose-600">Tanggal "Dari" melewati "Sampai".</span>{:else if statusError}<span class="block text-xs text-rose-600">Pilih minimal satu status.</span>{:else if isRecap && clockError}<span class="block text-xs text-rose-600">Format jam salah (JJ:MM).</span>{:else if colList && !cols[type].length}<span class="block text-xs text-rose-600">Pilih minimal satu kolom.</span>{:else if tooMany}<span class="block text-xs text-rose-600">Lebih dari {fmtNum(EXPORT_MAX_ROWS)} baris — persempit filter.</span>{/if}
 			</p>
-			<button class="btn btn-success btn-lg" disabled={!canSubmit}><Download /> Download {format.toUpperCase()}</button>
+			<button class="btn btn-success btn-lg" disabled={!canSubmit || tooMany}><Download /> Download {format.toUpperCase()}</button>
 		</div>
 	</div>
 </form>

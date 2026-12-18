@@ -62,6 +62,9 @@ export function fmtNum(n) {
 }
 
 
+/** Batas baris export detail rekap; lebih dari ini ditolak (bukan dipotong) agar data pembayaran tidak kurang diam-diam */
+export const EXPORT_MAX_ROWS = 100000;
+
 /** Kolom yang bisa dipilih saat export rekap (mode detail) */
 export const EXPORT_COLUMNS = [
 	{ key: 'posted_at', label: 'Waktu posting', default: true },

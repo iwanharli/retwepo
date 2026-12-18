@@ -2,7 +2,7 @@ import { error } from '@sveltejs/kit';
 import { recapFilters, allRecaps, listRecaps, recapSummaryByUser } from '#lib/server/recaps.js';
 import { ymd } from '#lib/server/dates.js';
 import { campaignTag, exportResponse } from '#lib/server/export-common.js';
-import { PLATFORMS, TZ, EXPORT_COLUMNS } from '#lib/constants.js';
+import { PLATFORMS, TZ, EXPORT_COLUMNS, EXPORT_MAX_ROWS } from '#lib/constants.js';
 
 const wib = (d) => (d ? new Intl.DateTimeFormat('sv-SE', { timeZone: TZ, dateStyle: 'short', timeStyle: 'short' }).format(new Date(d)) : '');
 
@@ -55,7 +55,10 @@ export async function GET({ url }) {
 	};
 
 	// pratinjau cukup 5 baris + jumlah, tanpa memuat semua rekap
-	const { rows, total } = p.get('format') === 'preview' ? await listRecaps(where, 1, 5) : { rows: await allRecaps(where) };
+	const { rows, total } = p.get('format') === 'preview' ? await listRecaps(where, 1, 5) : { rows: await allRecaps(where, EXPORT_MAX_ROWS + 1) };
+	// ambil satu baris lebih untuk tahu bila hasil melebihi batas
+	if (rows.length > EXPORT_MAX_ROWS)
+		error(400, `Hasil export lebih dari ${EXPORT_MAX_ROWS.toLocaleString('id-ID')} baris. Persempit filter (rentang tanggal, kampanye, atau platform).`);
 	return exportResponse(
 		url,
 		{ title: 'Detail rekap', filename: `rekap${range}.csv`, total },

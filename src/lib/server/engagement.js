@@ -10,12 +10,18 @@ import { engagementTarget, nextFetchAt, xStats, xGoneReason, cleanCaption, youtu
 
 const BATCH = 300; // rekap X / YouTube per putaran job
 const PAGE_BATCH = 150; // rekap per platform yang dibaca dari halaman publik
+const PAGE_GAP = 1500; // jeda antar-rekap (ms)
+// Threads membatasi alamat IP server (HTTP 429) bila dibaca secepat platform lain: lebih sedikit & lebih pelan
+const PAGE_LIMITS = { threads: { batch: 40, gap: 6000 } };
+const PAUSE = 2 * 3600000; // platform yang menjawab 429 tidak dibaca sama sekali selama ini
+/** @type {Record<string, number>} platform → waktu boleh dibaca lagi (memori proses) */
+const pausedUntil = {};
 const PAGE_READERS = { tiktok: tiktokPage, instagram: instagramPage, threads: threadsPage, facebook: facebookPage };
 const MAX_ERRORS = 5; // gagal beruntun → platform sedang membatasi, hentikan sampai putaran berikutnya
 const LOCK = 7313001; // pg advisory lock: satu putaran sekaligus walau ada beberapa proses
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-const platforms = () => ENGAGEMENT_PLATFORMS.filter((p) => p !== 'youtube' || YOUTUBE_API_KEY);
+const platforms = () => ENGAGEMENT_PLATFORMS.filter((p) => (p !== 'youtube' || YOUTUBE_API_KEY) && !(pausedUntil[p] > Date.now()));
 
 /** Rekap yang jatuh tempo: belum pernah diambil, URL-nya berubah, atau next_at sudah lewat */
 function due(list, limit, id = null) {
@@ -81,6 +87,7 @@ async function fetchPage(r) {
 	try {
 		const res = await open(t.url);
 		if (res.status === 404 || res.status === 410) return { state: 'notfound' };
+		if (res.status === 429) return { state: 'error', limited: true };
 		out = res.ok ? PAGE_READERS[r.platform](await res.text()) : { state: 'error' };
 	} catch {
 		return { state: 'error' };
@@ -91,6 +98,7 @@ async function fetchPage(r) {
 	try {
 		await sleep(500);
 		const res = await open(t.post);
+		if (res.status === 429) return { ...out, limited: true };
 		return res.ok ? mergeStats(out, extraStats(r.platform, await res.text())) : out;
 	} catch {
 		return out;
@@ -123,12 +131,17 @@ async function fetchAll(rows) {
 			const res = await fetchPage(r);
 			await save(r, res);
 			tally(res.state);
+			if (res.limited) {
+				pausedUntil[platform] = Date.now() + PAUSE;
+				console.warn(`[engagement] ${platform}: dibatasi platform (429), berhenti ${PAUSE / 3600000} jam`);
+				break;
+			}
 			errors = res.state === 'error' ? errors + 1 : 0;
 			if (errors >= MAX_ERRORS) {
 				console.warn(`[engagement] ${platform}: ${errors} gagal beruntun, dilanjutkan putaran berikutnya`);
 				break;
 			}
-			await sleep(1500);
+			await sleep(PAGE_LIMITS[platform]?.gap ?? PAGE_GAP);
 		}
 	});
 
@@ -165,7 +178,7 @@ export async function runEngagement() {
 		if (!ok) return null;
 		try {
 			// batas per platform, supaya antrean satu platform tidak menahan yang lain
-			const lists = await Promise.all(platforms().map((p) => due([p], p in PAGE_READERS ? PAGE_BATCH : BATCH)));
+			const lists = await Promise.all(platforms().map((p) => due([p], p in PAGE_READERS ? (PAGE_LIMITS[p]?.batch ?? PAGE_BATCH) : BATCH)));
 			return await fetchAll(lists.flatMap((l) => [...l]));
 		} finally {
 			await conn`SELECT pg_advisory_unlock(${LOCK})`;

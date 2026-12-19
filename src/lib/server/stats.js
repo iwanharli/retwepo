@@ -62,7 +62,9 @@ export async function adminStats(range) {
 					(SELECT count(*) FROM users WHERE status = 'approved')::int AS approved_users,
 					(SELECT count(*) FROM users WHERE status = 'pending')::int AS pending_users,
 					(SELECT count(*) FROM social_accounts WHERE status = 'approved')::int AS approved_accounts,
-					(SELECT count(*) FROM social_accounts WHERE status = 'pending')::int AS pending_accounts,
+					-- sama dengan badge menu Akun: akun milik user yang belum disetujui ikut ditinjau di Pendaftaran, ganti username ikut dihitung
+					((SELECT count(*) FROM social_accounts a JOIN users u ON u.id = a.user_id WHERE a.status = 'pending' AND u.status = 'approved')
+						+ (SELECT count(*) FROM social_accounts WHERE pending_username IS NOT NULL))::int AS pending_accounts,
 					(SELECT count(*) FROM users WHERE registered_at >= ${start} AND registered_at < ${end})::int AS new_users,
 					(SELECT count(*) FROM active_recaps)::int AS all_recaps`),
 

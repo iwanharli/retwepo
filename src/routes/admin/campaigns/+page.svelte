@@ -7,6 +7,8 @@
 	import Badge from '#lib/components/Badge.svelte';
 	import ActionDialog from '#lib/components/ActionDialog.svelte';
 	import DateInput from '#lib/components/DateInput.svelte';
+	import PlatformIcon from '#lib/components/PlatformIcon.svelte';
+	import { PLATFORMS } from '#lib/constants.js';
 
 	let { data, form } = $props();
 	let name = $state('');
@@ -76,7 +78,7 @@
 			<div>
 				<div class="mb-1.5 flex items-baseline justify-between gap-2 text-xs">
 					<span class="font-medium text-slate-700">Engagement</span>
-					<span class="text-slate-500" title="Rekap yang angkanya sudah terbaca dari platform">{fmtNum(c.tracked)} dari {fmtNum(c.total)} rekap terbaca</span>
+					<span class="text-slate-500" title="Rekap ber-URL yang angkanya sudah terbaca dari platform">{fmtNum(c.tracked)} dari {fmtNum(c.with_url)} rekap ber-URL terbaca</span>
 				</div>
 				<dl class="grid grid-cols-2 gap-3 rounded-xl bg-violet-50/60 sm:grid-cols-4 p-3 text-center">
 					{#each [[Eye, 'Views', c.views], [Heart, 'Likes', c.likes], [Repeat2, 'Repost/share', c.reposts], [MessageCircle, 'Komentar', c.eng_replies]] as [Icon, label, n] (label)}
@@ -86,6 +88,34 @@
 						</div>
 					{/each}
 				</dl>
+				{#if c.platforms.length}
+					<div class="mt-2 overflow-x-auto">
+						<table class="w-full text-xs">
+							<thead class="text-slate-500">
+								<tr>
+									<th class="py-1.5 text-left font-medium">Platform</th>
+									<th class="px-1.5 py-1.5 text-right font-medium" title="Rekap ber-URL yang engagement-nya sudah terambil / total rekap ber-URL">Terbaca</th>
+									<th class="px-1.5 py-1.5 text-right font-medium">Views</th>
+									<th class="px-1.5 py-1.5 text-right font-medium">Likes</th>
+									<th class="px-1.5 py-1.5 text-right font-medium">Repost</th>
+									<th class="py-1.5 pl-1.5 text-right font-medium">Komentar</th>
+								</tr>
+							</thead>
+							<tbody class="divide-y divide-slate-100">
+								{#each c.platforms as p (p.platform)}
+									<tr>
+										<td class="py-1.5"><span class="flex items-center gap-1.5 font-medium text-slate-700"><PlatformIcon platform={p.platform} size={16} />{PLATFORMS[p.platform]?.short ?? p.platform}</span></td>
+										<td class="px-1.5 py-1.5 text-right text-slate-500 tabular-nums">{fmtNum(p.tracked)}/{fmtNum(p.recaps)}</td>
+										<td class="px-1.5 py-1.5 text-right font-medium tabular-nums" title={fmtNum(p.views)}>{fmtCompact(p.views)}</td>
+										<td class="px-1.5 py-1.5 text-right tabular-nums" title={fmtNum(p.likes)}>{fmtCompact(p.likes)}</td>
+										<td class="px-1.5 py-1.5 text-right tabular-nums" title={fmtNum(p.reposts)}>{['youtube', 'instagram'].includes(p.platform) ? '—' : fmtCompact(p.reposts)}</td>
+										<td class="py-1.5 pl-1.5 text-right tabular-nums" title={fmtNum(p.replies)}>{fmtCompact(p.replies)}</td>
+									</tr>
+								{/each}
+							</tbody>
+						</table>
+					</div>
+				{/if}
 			</div>
 
 			<div class="mt-auto flex flex-wrap justify-end gap-1.5">

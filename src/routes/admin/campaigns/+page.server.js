@@ -14,13 +14,26 @@ export async function load() {
 			count(r.id) FILTER (WHERE r.posted_at >= now() - interval '30 days')::int AS month,
 			count(DISTINCT r.user_id)::int AS users,
 			max(r.posted_at) AS last_at,
-			-- engagement terakhir tiap rekap (sama dengan Statistik); bigint → float agar terbaca sebagai angka
-			sum(e.views)::float8 AS views, sum(e.likes)::float8 AS likes, sum(e.reposts)::float8 AS reposts, sum(e.replies)::float8 AS eng_replies,
-			count(e.recap_id) FILTER (WHERE e.state = 'ok')::int AS tracked
+			-- engagement terakhir tiap rekap ber-URL (sama dengan Statistik); bigint → float agar terbaca sebagai angka
+			sum(e.views) FILTER (WHERE r.url IS NOT NULL)::float8 AS views, sum(e.likes) FILTER (WHERE r.url IS NOT NULL)::float8 AS likes,
+			sum(e.reposts) FILTER (WHERE r.url IS NOT NULL)::float8 AS reposts, sum(e.replies) FILTER (WHERE r.url IS NOT NULL)::float8 AS eng_replies,
+			count(e.recap_id) FILTER (WHERE e.state = 'ok' AND r.url IS NOT NULL)::int AS tracked,
+			count(r.id) FILTER (WHERE r.url IS NOT NULL)::int AS with_url
 		FROM campaigns c LEFT JOIN active_recaps r ON r.campaign_id = c.id
 		LEFT JOIN recap_engagement e ON e.recap_id = r.id
-		GROUP BY c.id ORDER BY c.sort_order, c.id`);
-	return { campaigns: [...rows] };
+		GROUP BY c.id ORDER BY c.active DESC, c.sort_order, c.id`);
+	// engagement per kampanye × platform, rekap ber-URL saja (sama dengan Statistik)
+	const plat = await db.execute(sql`
+		SELECT r.campaign_id, a.platform,
+			count(*)::int AS recaps,
+			count(e.recap_id) FILTER (WHERE e.state = 'ok')::int AS tracked,
+			coalesce(sum(e.views), 0)::float8 AS views, coalesce(sum(e.likes), 0)::float8 AS likes,
+			coalesce(sum(e.reposts), 0)::float8 AS reposts, coalesce(sum(e.replies), 0)::float8 AS replies
+		FROM active_recaps r JOIN social_accounts a ON a.id = r.social_account_id
+		LEFT JOIN recap_engagement e ON e.recap_id = r.id
+		WHERE r.url IS NOT NULL
+		GROUP BY r.campaign_id, a.platform ORDER BY views DESC, recaps DESC`);
+	return { campaigns: [...rows].map((c) => ({ ...c, platforms: [...plat].filter((p) => p.campaign_id === c.id) })) };
 }
 
 const NAME_HINT = 'Nama kampanye 2–60 karakter: huruf, angka, atau _ (tanpa spasi)';

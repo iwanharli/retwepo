@@ -23,7 +23,7 @@ test('nextFetchAt: jadwal sesuai umur, mundur saat gagal, berhenti setelah 30 ha
 	const now = new Date('2026-12-19T00:00:00Z');
 	const ago = (h) => new Date(now.getTime() - h * H);
 	const after = (d) => (d ? (d.getTime() - now.getTime()) / H : null);
-	assert.equal(after(nextFetchAt(ago(3), now)), 2);
+	assert.equal(after(nextFetchAt(ago(3), now)), 1);
 	assert.equal(after(nextFetchAt(ago(48), now)), 12);
 	assert.equal(after(nextFetchAt(ago(10 * 24), now)), 24);
 	assert.equal(nextFetchAt(ago(30 * 24), now), null);
@@ -47,7 +47,7 @@ test('parseCount: pemisah ribuan & singkatan', () => {
 test('nextFetchAt: halaman publik lebih jarang', () => {
 	const now = new Date('2026-12-19T00:00:00Z');
 	const h = (age) => (nextFetchAt(new Date(now - age * H), now, 0, true) - now) / H;
-	assert.deepEqual([h(3), h(48), h(240)], [6, 24, 72]);
+	assert.deepEqual([h(3), h(48), h(240)], [3, 24, 72]);
 });
 
 test('tiktokPage: angka, terhapus, privat, halaman tak dikenal', () => {

@@ -47,14 +47,14 @@ export function engagementTarget(platform, url) {
 
 /**
  * Waktu pengambilan berikutnya menurut umur postingan:
- * < 1 hari tiap 2 jam · < 7 hari tiap 12 jam · < 30 hari tiap 24 jam · setelahnya null (berhenti).
- * Platform yang dibaca dari halaman publik (gentle) lebih jarang: tiap 6 jam · 24 jam · 72 jam.
+ * < 1 hari tiap 1 jam · < 7 hari tiap 12 jam · < 30 hari tiap 24 jam · setelahnya null (berhenti).
+ * Platform yang dibaca dari halaman publik (gentle) lebih jarang: tiap 3 jam · 24 jam · 72 jam.
  * fails: gagal berturut-turut → diundur 1, 2, 4, 8 … jam (maks. 24 jam).
  */
 export function nextFetchAt(postedAt, now = new Date(), fails = 0, gentle = false) {
 	const age = now.getTime() - new Date(postedAt).getTime();
 	if (age >= STOP_AFTER_DAYS * DAY) return null;
-	const hours = fails ? Math.min(2 ** (fails - 1), 24) : age < DAY ? (gentle ? 6 : 2) : age < 7 * DAY ? (gentle ? 24 : 12) : gentle ? 72 : 24;
+	const hours = fails ? Math.min(2 ** (fails - 1), 24) : age < DAY ? (gentle ? 3 : 1) : age < 7 * DAY ? (gentle ? 24 : 12) : gentle ? 72 : 24;
 	return new Date(now.getTime() + hours * H);
 }
 
